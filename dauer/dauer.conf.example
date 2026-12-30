@@ -1,0 +1,6 @@
+# nach dauer.conf kopieren und anpassen
+PC=http://LAPTOP-IP:8099
+SUMME=md5-von-daten.bin
+URL=ws://MUSIC-ASSISTANT-IP:8927/sendspin
+NAME="Radio"
+ERLAUBT="RADIO-WLAN-IP RADIO-LAN-IP"

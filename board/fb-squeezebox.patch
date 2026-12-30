@@ -1,0 +1,214 @@
+Nur in linux-6.18.71/drivers/video/fbdev: 68328fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: acornfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: acornfb.h.
+Nur in linux-6.18.71/drivers/video/fbdev: amifb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: arcfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: arkfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: asiliantfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: atafb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: atafb.h.
+Nur in linux-6.18.71/drivers/video/fbdev: atafb_iplan2p2.c.
+Nur in linux-6.18.71/drivers/video/fbdev: atafb_iplan2p4.c.
+Nur in linux-6.18.71/drivers/video/fbdev: atafb_iplan2p8.c.
+Nur in linux-6.18.71/drivers/video/fbdev: atafb_mfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: atafb_utils.h.
+Nur in linux-6.18.71/drivers/video/fbdev: atmel_lcdfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: aty.
+Nur in linux-6.18.71/drivers/video/fbdev: au1100fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: au1100fb.h.
+Nur in linux-6.18.71/drivers/video/fbdev: au1200fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: au1200fb.h.
+Nur in linux-6.18.71/drivers/video/fbdev: baby-panel.c.
+Nur in linux-6.18.71/drivers/video/fbdev: broadsheetfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: bt431.h.
+Nur in linux-6.18.71/drivers/video/fbdev: bt455.h.
+Nur in linux-6.18.71/drivers/video/fbdev: bw2.c.
+Nur in linux-6.18.71/drivers/video/fbdev: c2p_core.h.
+Nur in linux-6.18.71/drivers/video/fbdev: c2p.h.
+Nur in linux-6.18.71/drivers/video/fbdev: c2p_iplan2.c.
+Nur in linux-6.18.71/drivers/video/fbdev: c2p_planar.c.
+Nur in linux-6.18.71/drivers/video/fbdev: carminefb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: carminefb.h.
+Nur in linux-6.18.71/drivers/video/fbdev: carminefb_regs.h.
+Nur in linux-6.18.71/drivers/video/fbdev: cg14.c.
+Nur in linux-6.18.71/drivers/video/fbdev: cg3.c.
+Nur in linux-6.18.71/drivers/video/fbdev: cg6.c.
+Nur in linux-6.18.71/drivers/video/fbdev: chipsfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: cirrusfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: clps711x-fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: cobalt_lcdfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: controlfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: controlfb.h.
+Nur in linux-6.18.71/drivers/video/fbdev: core.
+Nur in linux-6.18.71/drivers/video/fbdev: cyber2000fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: cyber2000fb.h.
+Nur in linux-6.18.71/drivers/video/fbdev: dnfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: edid.h.
+Nur in linux-6.18.71/drivers/video/fbdev: efifb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: ep93xx-fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: ffb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: fm2fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: fsl-diu-fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: g364fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: gbefb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: geode.
+Nur in linux-6.18.71/drivers/video/fbdev: goldfishfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: grvga.c.
+Nur in linux-6.18.71/drivers/video/fbdev: gxt4500.c.
+Nur in linux-6.18.71/drivers/video/fbdev: hecubafb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: hgafb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: hitfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: hpfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: hyperv_fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: i740fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: i740_reg.h.
+Nur in linux-6.18.71/drivers/video/fbdev: i810.
+Nur in linux-6.18.71/drivers/video/fbdev: imsttfb.c.
+diff -u orig/fb/imxfb.c linux-6.18.71/drivers/video/fbdev/imxfb.c
+--- orig/fb/imxfb.c
++++ linux-6.18.71/drivers/video/fbdev/imxfb.c
+@@ -28,6 +28,7 @@
+ #include <linux/dma-mapping.h>
+ #include <linux/io.h>
+ #include <linux/lcd.h>
++#include <linux/backlight.h>
+ #include <linux/math64.h>
+ #include <linux/of.h>
+ #include <linux/of_device.h>
+@@ -808,6 +809,20 @@
+ 	return 0;
+ }
+ 
++/* backlight driven by the LCDC contrast PWM; name as in the vendor kernel */
++static int imxfb_bl_update(struct backlight_device *bl)
++{
++	struct imxfb_info *fbi = bl_get_data(bl);
++
++	fbi->pwmr = (fbi->pwmr & ~0xff) | backlight_get_brightness(bl);
++	writel(fbi->pwmr, fbi->regs + LCDC_PWMR);
++	return 0;
++}
++
++static const struct backlight_ops imxfb_bl_ops = {
++	.update_status = imxfb_bl_update,
++};
++
+ static int imxfb_lcd_get_power(struct lcd_device *lcddev)
+ {
+ 	struct imxfb_info *fbi = dev_get_drvdata(&lcddev->dev);
+@@ -1045,6 +1060,21 @@
+ 
+ 	imxfb_enable_controller(fbi);
+ 
++	if (of_machine_is_compatible("logitech,squeezebox-radio")) {
++		struct backlight_properties props = {
++			.type = BACKLIGHT_RAW,
++			.max_brightness = 255,
++			.brightness = fbi->pwmr & 0xff,
++		};
++		struct backlight_device *bl;
++
++		bl = devm_backlight_device_register(&pdev->dev, "mxc_lcdc_bl.0",
++						    &pdev->dev, fbi,
++						    &imxfb_bl_ops, &props);
++		if (IS_ERR(bl))
++			dev_warn(&pdev->dev, "no backlight: %ld\n", PTR_ERR(bl));
++	}
++
+ 	return 0;
+ 
+ failed_lcd:
+Nur in linux-6.18.71/drivers/video/fbdev: Kconfig.
+Nur in linux-6.18.71/drivers/video/fbdev: kyro.
+Nur in linux-6.18.71/drivers/video/fbdev: leo.c.
+Nur in linux-6.18.71/drivers/video/fbdev: macfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: macmodes.c.
+Nur in linux-6.18.71/drivers/video/fbdev: macmodes.h.
+diff -u orig/fb/Makefile linux-6.18.71/drivers/video/fbdev/Makefile
+--- orig/fb/Makefile
++++ linux-6.18.71/drivers/video/fbdev/Makefile
+@@ -95,7 +95,7 @@
+ obj-$(CONFIG_FB_BROADSHEET)       += broadsheetfb.o
+ obj-$(CONFIG_FB_S1D13XXX)	  += s1d13xxxfb.o
+ obj-$(CONFIG_FB_SH7760)		  += sh7760fb.o
+-obj-$(CONFIG_FB_IMX)              += imxfb.o
++obj-$(CONFIG_FB_IMX)              += imxfb.o baby-panel.o
+ obj-$(CONFIG_FB_S3C)		  += s3c-fb.o
+ obj-$(CONFIG_FB_FSL_DIU)	  += fsl-diu-fb.o
+ obj-$(CONFIG_FB_COBALT)           += cobalt_lcdfb.o
+Nur in linux-6.18.71/drivers/video/fbdev: matrox.
+Nur in linux-6.18.71/drivers/video/fbdev: maxinefb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: mb862xx.
+Nur in linux-6.18.71/drivers/video/fbdev: metronomefb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: mmp.
+Nur in linux-6.18.71/drivers/video/fbdev: n411.c.
+Nur in linux-6.18.71/drivers/video/fbdev: neofb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: nvidia.
+Nur in linux-6.18.71/drivers/video/fbdev: ocfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: offb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: omap.
+Nur in linux-6.18.71/drivers/video/fbdev: omap2.
+Nur in linux-6.18.71/drivers/video/fbdev: p9100.c.
+Nur in linux-6.18.71/drivers/video/fbdev: platinumfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: platinumfb.h.
+Nur in linux-6.18.71/drivers/video/fbdev: pm2fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: pm3fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: pmag-aa-fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: pmag-ba-fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: pmagb-b-fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: ps3fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: pvr2fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: pxa168fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: pxa168fb.h.
+Nur in linux-6.18.71/drivers/video/fbdev: pxa3xx-gcu.c.
+Nur in linux-6.18.71/drivers/video/fbdev: pxa3xx-gcu.h.
+Nur in linux-6.18.71/drivers/video/fbdev: pxa3xx-regs.h.
+Nur in linux-6.18.71/drivers/video/fbdev: pxafb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: pxafb.h.
+Nur in linux-6.18.71/drivers/video/fbdev: q40fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: riva.
+Nur in linux-6.18.71/drivers/video/fbdev: s1d13xxxfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: s3c-fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: s3fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: sa1100fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: sa1100fb.h.
+Nur in linux-6.18.71/drivers/video/fbdev: savage.
+Nur in linux-6.18.71/drivers/video/fbdev: sbuslib.c.
+Nur in linux-6.18.71/drivers/video/fbdev: sbuslib.h.
+Nur in linux-6.18.71/drivers/video/fbdev: sh7760fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: sh_mobile_lcdcfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: sh_mobile_lcdcfb.h.
+Nur in linux-6.18.71/drivers/video/fbdev: simplefb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: sis.
+Nur in linux-6.18.71/drivers/video/fbdev: skeletonfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: sm501fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: sm712fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: sm712.h.
+Nur in linux-6.18.71/drivers/video/fbdev: smscufx.c.
+Nur in linux-6.18.71/drivers/video/fbdev: ssd1307fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: sstfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: stifb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: sunxvr1000.c.
+Nur in linux-6.18.71/drivers/video/fbdev: sunxvr2500.c.
+Nur in linux-6.18.71/drivers/video/fbdev: sunxvr500.c.
+Nur in linux-6.18.71/drivers/video/fbdev: tcx.c.
+Nur in linux-6.18.71/drivers/video/fbdev: tdfxfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: tgafb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: tridentfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: udlfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: uvesafb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: valkyriefb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: valkyriefb.h.
+Nur in linux-6.18.71/drivers/video/fbdev: vesafb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: vfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: vga16fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: via.
+Nur in linux-6.18.71/drivers/video/fbdev: vt8500lcdfb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: vt8500lcdfb.h.
+Nur in linux-6.18.71/drivers/video/fbdev: vt8623fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: wm8505fb.c.
+Nur in linux-6.18.71/drivers/video/fbdev: wm8505fb_regs.h.
+Nur in linux-6.18.71/drivers/video/fbdev: wmt_ge_rops.c.
+Nur in linux-6.18.71/drivers/video/fbdev: wmt_ge_rops.h.
+Nur in linux-6.18.71/drivers/video/fbdev: xen-fbfront.c.
+Nur in linux-6.18.71/drivers/video/fbdev: xilinxfb.c.

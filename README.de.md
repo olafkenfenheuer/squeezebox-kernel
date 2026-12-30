@@ -1,0 +1,33 @@
+# Linux 6.18 für das Logitech Squeezebox Radio
+
+*[English](README.md)*
+
+Ein Experiment: ein aktueller Linux-Kernel (6.18.71) auf dem **Logitech Squeezebox Radio / UE Smart
+Radio** (i.MX25, ARM926, 64 MB RAM), das ab Werk mit Linux 2.6.26.8-rt16 läuft. Der Testkernel startet
+**aus dem Arbeitsspeicher**, hat keinen Flash-Treiber, und das Radio kehrt danach ins Originalsystem zurück.
+
+> **Nicht für den Alltag gedacht.** Es gibt keinen Installer, und nichts hier schreibt in den Flash. Nötig
+> sind SSH-Zugang zum Radio und die Möglichkeit, den Strom zu trennen. Benutzung auf eigene Gefahr.
+
+## Stand
+
+Getestet auf einem Radio, zusammen mit dem Player aus
+[squeezebox-sendspin](https://github.com/olafkenfenheuer/squeezebox-sendspin).
+
+| Teil | Stand |
+|---|---|
+| WLAN (AR6002) | läuft mit WPA2: `ath6kl` um diesen Chip erweitert; 30 Minuten ohne Trennung, etwa halbes Originaltempo (ohne DMA) |
+| LAN (RTL8201E) | läuft, 100 Mbit/s |
+| Ton (TLV320AIC3104) | spielt; der Original-Klangfilter für den Lautsprecher fehlt |
+| Display | läuft, auch die Helligkeit |
+| Tasten und beide Drehknöpfe | laufen |
+| Lichtsensor, Uhr (MSP430) | laufen |
+| Akku | Register lesbar; ungetestet, das Testradio hat keinen |
+| Ausschalten, Infrarot, Line-in | fehlen oder sind ungetestet |
+| Langzeitstabilität | offen |
+
+Aufbau, Bauanleitung, Hinweise und Stolperfallen stehen in der [englischen Fassung](README.md).
+
+## Lizenz
+
+GPL-2.0, siehe [LICENSE](LICENSE). Kein Bezug zu Logitech.

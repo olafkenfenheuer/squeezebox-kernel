@@ -1,0 +1,26 @@
+# Whitelist: nur eigene Quellen, nie Protokolle, Adressen, fremde Firmware oder Bauergebnisse
+/*
+!/.gitignore
+!/README.md
+!/README.de.md
+!/LICENSE
+!/setup.sh
+!/board/
+!/dauer/
+/dauer/*
+!/dauer/*.sh
+!/dauer/server.py
+!/dauer/fbtool.c
+!/dauer/dauer.conf.example
+/dauer/cmd.sh
+!/docker/
+/docker/*
+!/docker/Dockerfile
+!/ramboot/
+/ramboot/*
+!/ramboot/*.c
+!/ramboot/*.sh
+!/ramboot/rr.py
+!/stock/
+/stock/*
+!/stock/iomux.txt

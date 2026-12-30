@@ -1,0 +1,78 @@
+#!/bin/bash
+set -e
+export ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- KBUILD_BUILD_USER=build KBUILD_BUILD_HOST=squeezebox KBUILD_OUTPUT=/w/out-test
+# initramfs
+R=/r; I=/tmp/i; mkdir -p $I/{bin,lib,proc,sys,dev,tmp}
+cp $R/bin/busybox $I/bin/; cp -a $R/lib/ld-* $R/lib/libc.* $R/lib/libc-* $R/lib/libcrypt* $R/lib/libm.* $R/lib/libm-* $I/lib/ 2>/dev/null || true
+cp /w/ramboot/pmem $I/bin/
+cp $R/usr/sbin/wpa_supplicant $R/usr/sbin/wpa_cli $I/bin/; cp -a $R/lib/libgcc_s* $R/lib/librt* $R/lib/libpthread* $I/lib/
+mkdir -p $I/var/run $I/etc
+for a in cut cp mv kill dmesg netstat md5sum wget date tr sh mount ls cat ifconfig uname free sleep grep head echo sed awk ping udhcpc route wc tail rm mkdir chmod ip; do ln -sf busybox $I/bin/$a; done
+F=$I/lib/firmware/ath6k/AR6002/hw2.0; mkdir -p $F; cp $R/lib/atheros/athwlan.bin $F/; cp $R/lib/atheros/data.patch.hw2_0.bin $F/data.patch.bin; cp $R/lib/atheros/calData_ar6102_15dBm.bin $F/bdata.bin
+if [ -n "$DAUER" ]; then cp /w/dauer/dauer.sh /w/dauer/dauer.conf $I/etc/; chmod +x $I/etc/dauer.sh; fi
+if [ -n "$MUSIK" ]; then cp /w/dauer/musik.sh $I/etc/dauer.sh; cp /w/dauer/dauer.conf $I/etc/; chmod +x $I/etc/dauer.sh; ln -sf busybox $I/bin/tar; fi
+if [ -n "$ANZEIGE" ]; then cp /w/dauer/anzeige.sh $I/etc/dauer.sh; cp /w/dauer/dauer.conf $I/etc/; chmod +x $I/etc/dauer.sh; cp /w/dauer/fbtool $I/bin/; for a in tar hexdump tee sort uniq cmp dd find od; do ln -sf busybox $I/bin/$a; done; fi
+if [ -n "$NACHT" ]; then cp /w/dauer/nacht.sh $I/etc/dauer.sh; { cat /w/dauer/dauer.conf; echo "NACHT=$NACHT"; } > $I/etc/dauer.conf; chmod +x $I/etc/dauer.sh; cp /w/dauer/fbtool $I/bin/; for a in tar hexdump tee sort uniq; do ln -sf busybox $I/bin/$a; done; fi
+cat > $I/init <<'X'
+#!/bin/sh
+mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev 2>/dev/null
+exec >/dev/kmsg 2>&1
+# Dauerlauf: Watchdog hoechstens 35 Minuten (Nachtlauf: Dauer + 30 min) bedienen, danach Neustart in jedem Fall
+[ -f /etc/dauer.sh ] && ( . /etc/dauer.conf; max=140; [ -n "$NACHT" ] && max=$((NACHT/15+120)); n=0; while [ $n -lt $max ]; do pmem w16 0x53fdc002 0x5555; pmem w16 0x53fdc002 0xaaaa; sleep 15; n=$((n+1)); done ) &
+k() { while read l; do echo "TEST: $l"; done; }
+echo "TEST: === START"; uname -a | k
+sleep 6
+grep -i name /proc/bus/input/devices | k; cat /proc/asound/cards | k; cat /proc/fb | k
+for d in /sys/bus/sdio/devices/*; do echo "TEST: sdio $d"; cat $d/uevent | k; done
+ls /sys/class/net | k; ls /sys/class/ieee80211 | k
+# Zugangsdaten hat das Radio selbst in den internen Speicher gelegt: lesen, sofort loeschen
+pmem r 0x78012000 0xe00 | tr -d '\000' > /tmp/w.conf; pmem r 0x78012e00 0x200 | tr -d '\000' > /tmp/.sendspin.json; pmem fill 0x78012000 4096 1
+m() { sed -e "s/SSID='[^']*'/SSID=***/g" -e 's/^ssid=.*/ssid=***/' -e 's/ssid="[^"]*"/ssid=***/'; }
+# Name wie im alten System, der Player liest eth1
+name_wlan() { ifconfig wlan0 down; ip link set wlan0 name eth1 2>&1 | k; }
+if grep -q "network=" /tmp/w.conf; then
+  name_wlan
+  echo "TEST: WLAN start, MAC $(cat /sys/class/net/eth1/address)"
+  ip=eth1; ifconfig eth1 up 2>&1 | k
+  v=1; while :; do
+    wpa_supplicant -Dwext -ieth1 -c/tmp/w.conf > /tmp/w.log 2>&1 & w=$!
+    i=0; while [ $i -lt 14 ]; do wpa_cli -p/var/run/wpa_supplicant -ieth1 status 2>/dev/null | grep -q "wpa_state=COMPLETED" && break; sleep 1; i=$((i+1)); done
+    [ $i -lt 14 ] || [ $v -ge 4 ] && break
+    # Suche haengt: Chip ueber den SDIO-Host stromlos machen und neu starten
+    echo "TEST: WLAN-HAENGER Versuch $v: $(tail -n 1 /tmp/w.log | m)"; kill $w; sleep 1; ifconfig eth1 down
+    D=/sys/bus/platform/drivers/sdhci-esdhc-imx; echo 53fb4000.mmc > $D/unbind; sleep 1; echo 53fb4000.mmc > $D/bind
+    j=0; while [ ! -d /sys/class/net/wlan0 ] && [ $j -lt 12 ]; do sleep 1; j=$((j+1)); done; sleep 1; name_wlan
+    echo "TEST: WLAN-Chip neu gestartet, eth1 nach ${j}s"; ifconfig eth1 up 2>&1 | k; v=$((v+1))
+  done
+  echo "TEST: verbunden nach ${i}s"
+  wpa_cli -p/var/run/wpa_supplicant -ieth1 scan_results | awk 'NR>1 && NF>2 {n++; print "netz " n ": " $2 " MHz " $3 " dBm"}' | head -12 | k
+  wpa_cli -p/var/run/wpa_supplicant -ieth1 status | grep -E "wpa_state|freq|pairwise|key_mgmt" | k
+  tail -25 /tmp/w.log | m | k
+  if [ $i -lt 14 ]; then
+    udhcpc -i eth1 -n -q -t 4 -T 2 -s /etc/dhcp.sh 2>&1 | k
+    gw=$(route -n | awk '$1=="0.0.0.0"{print $2; exit}'); echo "TEST: gateway $gw"
+    [ -n "$gw" ] && ping -c 5 $gw 2>&1 | k
+    [ -n "$gw" ] && ping -c 5 -s 1400 $gw 2>&1 | tail -3 | k
+  fi
+  [ -f /etc/dauer.sh ] && [ -n "$gw" ] && /etc/dauer.sh $gw
+  ifconfig eth1 | k
+fi
+cat /proc/interrupts | k; free | k
+echo "TEST: === ENDE, Neustart"; sleep 1
+/bin/pmem w16 0x53fdc000 0x24
+sleep 200
+X
+cat > $I/etc/dhcp.sh <<'X'
+#!/bin/sh
+case $1 in bound|renew) ifconfig $interface $ip netmask $subnet; for r in $router; do route add default gw $r dev $interface; done; echo "adresse $ip";; esac
+X
+chmod +x $I/etc/dhcp.sh $I/init; mkdir -p /w/initrd; (cd $I; find . | cpio -o -H newc --quiet) > /w/initrd/radiotest.cpio
+cd /w/linux-6.18.71; mkdir -p $KBUILD_OUTPUT; D=arch/arm/boot/dts/nxp/imx
+cp /w/board/*.dts /w/board/pins.dtsi $D/
+[ -n "$MAC" ] && sed -i "s/rdinit=/ath6kl_core.mac=$MAC rdinit=/" $D/imx25-squeezebox-radiotest.dts
+cat /w/board/squeezebox.config /w/board/radiotest.config > /tmp/all.config
+make allnoconfig KCONFIG_ALLCONFIG=/tmp/all.config >/dev/null 2>&1
+grep -E "CONFIG_(MTD|WATCHDOG|ARM_ATAG_DTB_COMPAT|PSTORE_RAM|PSTORE_CONSOLE|DEVMEM|STRICT_DEVMEM|CFG80211|CFG80211_WEXT|ATH6KL|ATH6KL_SDIO|ATH6KL_DEBUG|INITRAMFS_SOURCE)[= ]" $KBUILD_OUTPUT/.config
+make -j7 zImage nxp/imx/imx25-squeezebox-radiotest.dtb 2>&1 | tee /tmp/make.log | grep -E "rror|warning|ready|DTC" || true; ! grep -q "rror:" /tmp/make.log
+cat $KBUILD_OUTPUT/arch/arm/boot/zImage $KBUILD_OUTPUT/arch/arm/boot/dts/nxp/imx/imx25-squeezebox-radiotest.dtb > /w/ramboot/payload.bin
+ls -la /w/ramboot/payload.bin

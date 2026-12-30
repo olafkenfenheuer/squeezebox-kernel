@@ -1,0 +1,71 @@
+--- orig/mmc/sdhci.c
++++ linux-6.18.71/drivers/mmc/host/sdhci.c
+@@ -3467,6 +3467,10 @@
+ 		return;
+ 	}
+ 
++	/* transfer complete takes precedence over data timeout */
++	if (intmask & SDHCI_INT_DATA_END)
++		intmask &= ~SDHCI_INT_DATA_TIMEOUT;
++
+ 	if (intmask & SDHCI_INT_DATA_TIMEOUT) {
+ 		host->data->error = -ETIMEDOUT;
+ 		sdhci_err_stats_inc(host, DAT_TIMEOUT);
+@@ -3572,8 +3576,22 @@
+ 	intmask = sdhci_readl(host, SDHCI_INT_STATUS);
+ 	if (!intmask || intmask == 0xffffffff) {
+ 		result = IRQ_NONE;
++		/* i.MX25: line stuck without a status bit, re-arm the signals */
++		if (!intmask && ++host->spurious_irqs % 100 == 0 &&
++		    host->spurious_irqs <= 5000) {
++			pr_warn_ratelimited("%s: %u spurious interrupts, ier 0x%08x present 0x%08x\n",
++					    mmc_hostname(host->mmc),
++					    host->spurious_irqs, host->ier,
++					    sdhci_readl(host, SDHCI_PRESENT_STATE));
++			sdhci_writel(host, 0, SDHCI_SIGNAL_ENABLE);
++			sdhci_writel(host, 0, SDHCI_INT_ENABLE);
++			sdhci_writel(host, host->ier, SDHCI_INT_ENABLE);
++			sdhci_writel(host, host->ier, SDHCI_SIGNAL_ENABLE);
++			result = IRQ_HANDLED;
++		}
+ 		goto out;
+ 	}
++	host->spurious_irqs = 0;
+ 
+ 	do {
+ 		DBG("IRQ status 0x%08x\n", intmask);
+--- orig/mmc/sdhci.h
++++ linux-6.18.71/drivers/mmc/host/sdhci.h
+@@ -648,6 +648,7 @@
+ 	u32			thread_isr;
+ 
+ 	/* cached registers */
++	unsigned int spurious_irqs;	/* consecutive interrupts without status */
+ 	u32			ier;
+ 
+ 	bool			cqe_on;		/* CQE is operating */
+--- orig/mmc/sdhci-esdhc-imx.c
++++ linux-6.18.71/drivers/mmc/host/sdhci-esdhc-imx.c
+@@ -2005,6 +2005,11 @@
+ 
+ 	sdhci_esdhc_imx_hwinit(host);
+ 
++	/* the vendor kernel used PIO only on this SoC */
++	if (is_imx25_esdhc(imx_data))
++		host->quirks |= SDHCI_QUIRK_BROKEN_DMA |
++				SDHCI_QUIRK_BROKEN_ADMA;
++
+ 	err = sdhci_add_host(host);
+ 	if (err)
+ 		goto disable_ahb_clk;
+--- orig/mmc/sdio_ops.c
++++ linux-6.18.71/drivers/mmc/core/sdio_ops.c
+@@ -133,6 +133,8 @@
+ 	mrq.data = &data;
+ 
+ 	cmd.opcode = SD_IO_RW_EXTENDED;
++	/* safe to repeat: without a response no data was transferred */
++	cmd.retries = 3;
+ 	cmd.arg = write ? 0x80000000 : 0x00000000;
+ 	cmd.arg |= fn << 28;
+ 	cmd.arg |= incr_addr ? 0x04000000 : 0x00000000;

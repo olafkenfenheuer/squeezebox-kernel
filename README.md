@@ -1,0 +1,81 @@
+# Linux 6.18 for the Logitech Squeezebox Radio
+
+*[Deutsch](README.de.md)*
+
+An experiment: a current mainline kernel (6.18.71) on the **Logitech Squeezebox Radio / UE Smart
+Radio** (i.MX25, ARM926, 64 MB RAM), which ships with Linux 2.6.26.8-rt16. The test kernel is started
+**from RAM**; it has no flash driver, and the radio returns to its original system afterwards.
+
+> **Not ready for daily use.** There is no installer and nothing here writes to flash. You need SSH
+> access to the radio and should be able to pull its power. Use at your own risk.
+
+## Status
+
+Tested on one radio, together with the player from
+[squeezebox-sendspin](https://github.com/olafkenfenheuer/squeezebox-sendspin).
+
+| Part | Status |
+|---|---|
+| Wi-Fi (AR6002) | works with WPA2: `ath6kl` extended for this chip; 30 minutes without a disconnect, about half the original speed (no DMA) |
+| Ethernet (RTL8201E) | works, 100 Mbit/s |
+| Sound (TLV320AIC3104) | plays; the original speaker equaliser is missing |
+| Display | works, including brightness |
+| Keys and both knobs | work |
+| Light sensor, clock (MSP430) | work |
+| Battery | registers readable; not tested, the test radio has none |
+| Power-off, infrared, line-in | missing or untested |
+| Long-term stability | open |
+
+## Layout
+
+- `board/` – device tree, kernel configuration and driver changes
+  - `patch-*.py` make the changes, the `*.patch` files show them as diffs
+  - `baby-msp430.c` – knobs, light sensor, battery, clock; deliberately cannot reprogram the controller
+  - `baby-panel.c` – power-on sequence of the display panel
+- `ramboot/` – module that starts a kernel from RAM out of 2.6.26.8-rt16 (which has no kexec), plus helpers
+- `dauer/` – test scripts: endurance, music, display, keys, overnight run
+- `stock/iomux.txt` – pin registers read from a running radio; `board/pins.py` generates `pins.dtsi` from it
+
+Comments and script output are in German.
+
+## Building
+
+Needs Docker, Python 3 with `paramiko`, and about 3 GB of disk space.
+
+```bash
+./setup.sh        # fetches and verifies the kernel, applies the changes, builds the container
+docker run --rm -u $(id -u):$(id -g) -v "$PWD":/w sbkernel bash /w/board/bau.sh
+```
+
+The test kernel (`board/lauf.sh IP`) also needs files that are **not** included because they belong to
+others:
+
+- `fwroot/` – the unpacked root file system of the
+  [community firmware](https://ralph_irving.gitlab.io/lms-community-firmware/)
+  (busybox, `wpa_supplicant`, and the Wi-Fi chip firmware in `lib/atheros/`)
+- `ramboot/pmem` – build it from `pmem.c` as a static ARMv5 binary
+- `dauer/dauer.conf` – see `dauer.conf.example`; only for the scripts in `dauer/`
+
+`ramboot/start.sh` checks the kernel addresses on the radio first and stops if they differ.
+
+## Good to know
+
+- **Credentials:** the radio places its own Wi-Fi configuration in internal memory; the test kernel reads
+  and erases it. It never reaches the PC.
+- **`dauer/server.py`** lets the test kernel fetch and run commands as root, unencrypted. Only use it in a
+  trusted home network and only while testing.
+
+## Pitfalls found along the way
+
+- SDIO works only without DMA; "complete" together with "timeout" means complete.
+- AR6002 firmware uses a 2-byte message header and numbers auth modes and ciphers instead of using bits.
+- Do not reset the Ethernet PHY from Linux: it then comes up without auto-negotiation. The boot loader has
+  already done it.
+- The LCD needs inverted HSYNC, VSYNC and OE, otherwise the panel stays white.
+- The key matrix is numbered row × 4 + column.
+
+## Licence
+
+GPL-2.0, see [LICENSE](LICENSE). Based on the Linux kernel, the former Atheros `ar6000` staging driver and
+Logitech's published kernel patches ([squeezeos](https://github.com/ralph-irving/squeezeos)). Not affiliated
+with Logitech.

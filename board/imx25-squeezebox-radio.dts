@@ -1,0 +1,279 @@
+// SPDX-License-Identifier: GPL-2.0+
+// Logitech Squeezebox Radio ("baby"), Board-Revision >= 3 (MPQ).
+// Pins aus den Live-Registern eines Radios (board/pins.py), Rest aus Logitechs mx25_baby.c
+/dts-v1/;
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/sound/fsl-imx-audmux.h>
+#include "imx25.dtsi"
+
+/ {
+	model = "Logitech Squeezebox Radio";
+	compatible = "logitech,squeezebox-radio", "fsl,imx25";
+
+	chosen { stdout-path = &uart2; };
+
+	/* clk-imx25 belegt den Quarz-Eintrag (1) nicht, daher eigene Marke */
+	clocks { osc: osc { }; };
+
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x80000000 0x4000000>;
+	};
+
+	reg_3v3: regulator-3v3 {
+		compatible = "regulator-fixed";
+		regulator-name = "3V3";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		regulator-always-on;
+	};
+
+	reg_1v8: regulator-1v8 {
+		compatible = "regulator-fixed";
+		regulator-name = "1V8";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		regulator-always-on;
+	};
+
+	wlan_pwrseq: pwrseq {
+		compatible = "mmc-pwrseq-simple";
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_wlan>;
+		reset-gpios = <&gpio4 21 GPIO_ACTIVE_LOW>, <&gpio4 5 GPIO_ACTIVE_LOW>;
+		post-power-on-delay-ms = <10>;
+	};
+
+	gpio-keys {
+		compatible = "gpio-keys";
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_buttons>;
+
+		key-volume {
+			label = "volume knob";
+			gpios = <&gpio4 8 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_MUTE>;
+		};
+		key-navigation {
+			label = "navigation knob";
+			gpios = <&gpio4 7 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_RIGHT>;
+		};
+		key-power {
+			label = "power";
+			gpios = <&gpio1 0 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_POWER>;
+		};
+	};
+
+	sound {
+		compatible = "simple-audio-card";
+		simple-audio-card,name = "squeezebox-radio";
+		simple-audio-card,format = "i2s";
+		simple-audio-card,bitclock-master = <&codec_dai>;
+		simple-audio-card,frame-master = <&codec_dai>;
+		simple-audio-card,cpu { sound-dai = <&ssi1>; };
+		codec_dai: simple-audio-card,codec {
+			sound-dai = <&codec>;
+			clocks = <&clks 129>;
+		};
+	};
+
+	panel-init {
+		compatible = "logitech,baby-panel";
+		reset-gpios = <&gpio3 19 GPIO_ACTIVE_LOW>;
+		cs-gpios = <&gpio4 10 GPIO_ACTIVE_LOW>;
+		sck-gpios = <&gpio1 17 GPIO_ACTIVE_HIGH>;
+		mosi-gpios = <&gpio4 11 GPIO_ACTIVE_HIGH>;
+	};
+
+	panel_display: display {
+		model = "Wintek-240x320";
+		bits-per-pixel = <16>;
+		bus-width = <18>;
+		/* mx2fb: 0xfa008b80 | VSYNC, HSYNC, OE invertiert */
+		fsl,pcr = <0xfad08b80>;
+		display-timings {
+			native-mode = <&baby_timing>;
+			baby_timing: timing0 {
+				clock-frequency = <7246000>;
+				hactive = <240>;
+				hback-porch = <20>;
+				hfront-porch = <20>;
+				hsync-len = <50>;
+				vactive = <320>;
+				vback-porch = <3>;
+				vfront-porch = <3>;
+				vsync-len = <3>;
+			};
+		};
+	};
+};
+
+&audmux {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_audio>;
+	status = "okay";
+
+	mux-ssi1 {
+		fsl,audmux-port = <MX31_AUDMUX_PORT1_SSI0>;
+		fsl,port-config = <
+			(IMX_AUDMUX_V2_PTCR_SYN | IMX_AUDMUX_V2_PTCR_TFSDIR |
+			 IMX_AUDMUX_V2_PTCR_TFSEL(MX31_AUDMUX_PORT6_SSI_PINS_6) |
+			 IMX_AUDMUX_V2_PTCR_TCLKDIR |
+			 IMX_AUDMUX_V2_PTCR_TCSEL(MX31_AUDMUX_PORT6_SSI_PINS_6))
+			IMX_AUDMUX_V2_PDCR_RXDSEL(MX31_AUDMUX_PORT6_SSI_PINS_6)
+		>;
+	};
+	mux-codec {
+		fsl,audmux-port = <MX31_AUDMUX_PORT6_SSI_PINS_6>;
+		fsl,port-config = <
+			IMX_AUDMUX_V2_PTCR_SYN
+			IMX_AUDMUX_V2_PDCR_RXDSEL(MX31_AUDMUX_PORT1_SSI0)
+		>;
+	};
+};
+
+&esdhc1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_esdhc1>;
+	bus-width = <4>;
+	non-removable;
+	mmc-pwrseq = <&wlan_pwrseq>;
+	status = "okay";
+};
+
+&fec {
+	phy-mode = "rmii";
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_fec>;
+	/* kein phy-reset-gpios: der Bootloader hat den Chip schon zurueckgesetzt, ein
+	 * Reset von hier (GPIO1_26) liest falsche Grundeinstellungen ein */
+	phy-handle = <&ethphy>;
+	status = "okay";
+
+	mdio {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		/* RTL8201E; feste Kennung, die automatische Suche findet ihn nicht */
+		ethphy: ethernet-phy@1 {
+			compatible = "ethernet-phy-id001c.c815";
+			reg = <1>;
+		};
+	};
+};
+
+&gpio1 {
+	/* Panel im RGB-Modus wie bei Logitech */
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_panel>;
+	rcm1-hog { gpio-hog; gpios = <15 GPIO_ACTIVE_HIGH>; output-high; line-name = "lcd-rcm1"; };
+	im1-hog { gpio-hog; gpios = <14 GPIO_ACTIVE_HIGH>; output-low; line-name = "lcd-im1"; };
+	slcdc-cs-hog { gpio-hog; gpios = <16 GPIO_ACTIVE_HIGH>; output-low; line-name = "slcdc-cs"; };
+	/* Endstufe bleibt aus, bis der Ton geprüft ist */
+	pa-shutdown-hog { gpio-hog; gpios = <28 GPIO_ACTIVE_HIGH>; output-low; line-name = "pa-enable"; };
+	pa-mute-hog { gpio-hog; gpios = <29 GPIO_ACTIVE_HIGH>; output-high; line-name = "pa-mute"; };
+};
+
+&gpio4 {
+	/* D11: 0 = hell, 1 = Extra-Dunkel-Stufe */
+	dim-hog { gpio-hog; gpios = <9 GPIO_ACTIVE_HIGH>; output-low; line-name = "bl-dim"; };
+};
+
+&i2c1 {
+	clock-frequency = <100000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_i2c1>;
+	status = "okay";
+
+	codec: audio-codec@18 {
+		compatible = "ti,tlv320aic3104";
+		reg = <0x18>;
+		#sound-dai-cells = <0>;
+		reset-gpios = <&gpio1 1 GPIO_ACTIVE_LOW>;
+		/* CLKO: 24-MHz-Quarz / 2 = 12 MHz wie bei Logitech */
+		assigned-clocks = <&clks 128>, <&clks 127>;
+		assigned-clock-parents = <&osc>;
+		assigned-clock-rates = <0>, <12000000>;
+		AVDD-supply = <&reg_3v3>;
+		IOVDD-supply = <&reg_3v3>;
+		DRVDD-supply = <&reg_3v3>;
+		DVDD-supply = <&reg_1v8>;
+	};
+};
+
+/* MSP430 (0x10): Drehknöpfe, Akku, Uhr. Treiber muss erst portiert werden */
+&i2c2 {
+	clock-frequency = <100000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_i2c2>;
+	status = "okay";
+
+	/* Drehknoepfe, Infrarot, Umgebungslicht, Akku, Uhr */
+	msp430@10 {
+		compatible = "logitech,baby-msp430";
+		reg = <0x10>;
+		interrupt-parent = <&gpio4>;
+		interrupts = <22 IRQ_TYPE_LEVEL_LOW>;
+	};
+};
+
+&kpp {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_kpp>;
+	linux,keymap = <
+		/* Logitech zaehlt Zeile * 4 + Spalte */
+		MATRIX_KEY(0, 0, KEY_PLAY)
+		MATRIX_KEY(0, 1, KEY_KPPLUS)
+		MATRIX_KEY(0, 2, KEY_LEFT)
+		MATRIX_KEY(0, 3, KEY_HOME)
+		MATRIX_KEY(1, 0, KEY_F1)
+		MATRIX_KEY(1, 1, KEY_PLAYPAUSE)
+		MATRIX_KEY(1, 2, KEY_NEXTSONG)
+		MATRIX_KEY(1, 3, KEY_PREVIOUSSONG)
+		MATRIX_KEY(2, 0, KEY_F5)
+		MATRIX_KEY(2, 1, KEY_F4)
+		MATRIX_KEY(2, 2, KEY_F3)
+		MATRIX_KEY(2, 3, KEY_F2)
+		MATRIX_KEY(3, 2, KEY_SLEEP)
+		MATRIX_KEY(3, 3, KEY_F6)
+	>;
+	status = "okay";
+};
+
+&lcdc {
+	display = <&panel_display>;
+	fsl,lpccr = <0x00a903ff>;
+	fsl,dmacr = <0x00020010>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_lcd &pinctrl_bl>;
+	status = "okay";
+};
+
+&nfc {
+	nand-on-flash-bbt;
+	status = "okay";
+
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		partition@0 { label = "redboot"; reg = <0x0 0x80000>; read-only; };
+		partition@80000 { label = "ubi"; reg = <0x80000 0x7ec0000>; };
+	};
+};
+
+&ssi1 { status = "okay"; };
+
+&uart2 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_uart2>;
+	uart-has-rtscts;
+	status = "okay";
+};
+
+
+#include "pins.dtsi"

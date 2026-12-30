@@ -1,0 +1,138 @@
+&iomuxc {
+	pinctrl_uart2: uart2grp {
+		fsl,pins = <
+			MX25_PAD_UART2_RXD__UART2_RXD               0xe0
+			MX25_PAD_UART2_TXD__UART2_TXD               0xc0
+			MX25_PAD_UART2_RTS__UART2_RTS               0xe0
+			MX25_PAD_UART2_CTS__UART2_CTS               0xc0
+		>;
+	};
+
+	pinctrl_fec: fecgrp {
+		fsl,pins = <
+			MX25_PAD_FEC_TX_CLK__FEC_TX_CLK             0x1c0
+			MX25_PAD_FEC_RX_DV__FEC_RX_DV               0xc0
+			MX25_PAD_FEC_RDATA0__FEC_RDATA0             0xc0
+			MX25_PAD_FEC_RDATA1__FEC_RDATA1             0xc0
+			MX25_PAD_FEC_TDATA0__FEC_TDATA0             0x40
+			MX25_PAD_FEC_TDATA1__FEC_TDATA1             0x40
+			MX25_PAD_FEC_TX_EN__FEC_TX_EN               0x40
+			MX25_PAD_FEC_MDC__FEC_MDC                   0x40
+			MX25_PAD_FEC_MDIO__FEC_MDIO                 0x1f0
+			MX25_PAD_PWM__GPIO_1_26                     0xc0
+		>;
+	};
+
+	pinctrl_i2c1: i2c1grp {
+		fsl,pins = <
+			MX25_PAD_I2C1_CLK__I2C1_CLK                 0xa8
+			MX25_PAD_I2C1_DAT__I2C1_DAT                 0xa8
+		>;
+	};
+
+	pinctrl_i2c2: i2c2grp {
+		fsl,pins = <
+			MX25_PAD_GPIO_C__I2C2_SCL                   0xe8
+			MX25_PAD_GPIO_D__I2C2_SDA                   0xa8
+			MX25_PAD_UART1_RXD__GPIO_4_22               0x90
+		>;
+	};
+
+	pinctrl_esdhc1: esdhc1grp {
+		fsl,pins = <
+			MX25_PAD_SD1_CMD__ESDHC1_CMD                0x400000d1
+			MX25_PAD_SD1_CLK__ESDHC1_CLK                0x400000d1
+			MX25_PAD_SD1_DATA0__ESDHC1_DAT0             0xd1
+			MX25_PAD_SD1_DATA1__ESDHC1_DAT1             0xd1
+			MX25_PAD_SD1_DATA2__ESDHC1_DAT2             0xd1
+			MX25_PAD_SD1_DATA3__ESDHC1_DAT3             0xd1
+		>;
+	};
+
+	pinctrl_wlan: wlangrp {
+		fsl,pins = <
+			MX25_PAD_D15__GPIO_4_5                      0x0
+			MX25_PAD_CSI_D9__GPIO_4_21                  0x0
+		>;
+	};
+
+	pinctrl_kpp: kppgrp {
+		fsl,pins = <
+			MX25_PAD_KPP_ROW0__KPP_ROW0                 0xa0
+			MX25_PAD_KPP_ROW1__KPP_ROW1                 0xa0
+			MX25_PAD_KPP_ROW2__KPP_ROW2                 0xe0
+			MX25_PAD_KPP_ROW3__KPP_ROW3                 0xe0
+			MX25_PAD_KPP_COL0__KPP_COL0                 0xa8
+			MX25_PAD_KPP_COL1__KPP_COL1                 0xa8
+			MX25_PAD_KPP_COL2__KPP_COL2                 0xa8
+			MX25_PAD_KPP_COL3__KPP_COL3                 0xa8
+		>;
+	};
+
+	pinctrl_buttons: buttonsgrp {
+		fsl,pins = <
+			MX25_PAD_D12__GPIO_4_8                      0x100
+			MX25_PAD_D13__GPIO_4_7                      0x100
+			MX25_PAD_GPIO_A__GPIO_1_0                   0xf0
+		>;
+	};
+
+	pinctrl_audio: audiogrp {
+		fsl,pins = <
+			MX25_PAD_CLKO__CLKO                         0x0
+			MX25_PAD_CSI_MCLK__AUD6_TXD                 0x0
+			MX25_PAD_CSI_VSYNC__AUD6_RXD                0x0
+			MX25_PAD_CSI_HSYNC__AUD6_TXC                0x0
+			MX25_PAD_CSI_PIXCLK__AUD6_TXFS              0x100
+			MX25_PAD_CSI_D3__GPIO_1_28                  0x0
+			MX25_PAD_CSI_D4__GPIO_1_29                  0x100
+			MX25_PAD_GPIO_B__GPIO_1_1                   0x0
+		>;
+	};
+
+	pinctrl_lcd: lcdgrp {
+		fsl,pins = <
+			MX25_PAD_LD0__LD0                           0xe0
+			MX25_PAD_LD1__LD1                           0xe0
+			MX25_PAD_LD2__LD2                           0xe1
+			MX25_PAD_LD3__LD3                           0xe0
+			MX25_PAD_LD4__LD4                           0xe1
+			MX25_PAD_LD5__LD5                           0xe1
+			MX25_PAD_LD6__LD6                           0xe1
+			MX25_PAD_LD7__LD7                           0xe1
+			MX25_PAD_LD8__LD8                           0xe1
+			MX25_PAD_LD9__LD9                           0xe1
+			MX25_PAD_LD10__LD10                         0xe1
+			MX25_PAD_LD11__LD11                         0xe1
+			MX25_PAD_LD12__LD12                         0xe1
+			MX25_PAD_LD13__LD13                         0xe1
+			MX25_PAD_LD14__LD14                         0xa0
+			MX25_PAD_LD15__LD15                         0xe0
+			MX25_PAD_GPIO_E__LD16                       0xa4
+			MX25_PAD_GPIO_F__LD17                       0xa4
+			MX25_PAD_HSYNC__HSYNC                       0xe1
+			MX25_PAD_VSYNC__VSYNC                       0xe1
+			MX25_PAD_LSCLK__LSCLK                       0x0
+			MX25_PAD_OE_ACD__OE_ACD                     0xe1
+		>;
+	};
+
+	pinctrl_panel: panelgrp {
+		fsl,pins = <
+			MX25_PAD_D9__GPIO_4_11                      0x0
+			MX25_PAD_D10__GPIO_4_10                     0x0
+			MX25_PAD_CSPI1_SS1__GPIO_1_17               0x0
+			MX25_PAD_POWER_FAIL__GPIO_3_19              0x0
+			MX25_PAD_CSPI1_MISO__GPIO_1_15              0xa0
+			MX25_PAD_CSPI1_MOSI__GPIO_1_14              0xa0
+			MX25_PAD_CSPI1_SS0__GPIO_1_16               0xe1
+		>;
+	};
+
+	pinctrl_bl: blgrp {
+		fsl,pins = <
+			MX25_PAD_CONTRAST__CONTRAST                 0xe0
+			MX25_PAD_D11__GPIO_4_9                      0x80
+		>;
+	};
+};

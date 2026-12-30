@@ -1,0 +1,11 @@
+#!/bin/bash
+# spielt alle Treiber-Aenderungen ein und schreibt sie als .patch: patchen.sh [diag]
+set -e; cd "$(dirname "$0")/.."; W=linux-6.18.71/drivers/net/wireless/ath/ath6kl; M=linux-6.18.71/drivers/mmc/host
+python3 -I board/patch-ar6002.py orig/ath6kl $W; python3 -I board/patch-sdhci.py orig/mmc $M
+diff -u orig/ath6kl $W | grep -v "^Only" > board/ath6kl-ar6002.patch || true
+for f in sdhci.c sdhci.h sdhci-esdhc-imx.c; do diff -u orig/mmc/$f $M/$f || true; done > board/sdhci-imx25.patch; diff -u orig/mmc/sdio_ops.c linux-6.18.71/drivers/mmc/core/sdio_ops.c >> board/sdhci-imx25.patch || true
+python3 -I board/patch-fb.py orig/fb linux-6.18.71/drivers/video/fbdev
+diff -u orig/fb linux-6.18.71/drivers/video/fbdev | grep -v "^Only" > board/fb-squeezebox.patch || true
+I=linux-6.18.71/drivers/input/misc; cp board/baby-msp430.c $I/; { cat orig/input/Makefile; echo 'obj-$(CONFIG_RTC_CLASS) += baby-msp430.o'; } > $I/Makefile
+[ "$1" = diag ] && python3 -I board/diag.py; wc -l board/*.patch
+sed -i -E 's/^((---|\+\+\+) [^\t]+)\t.*/\1/' board/*.patch   # Zeitstempel weg, sonst aendern sich die Dateien bei jedem Lauf
