@@ -26,39 +26,28 @@ assert s.count(a)==1 and s.index(a)>i
 s=s.replace(a,a+'	/* safe to repeat: without a response no data was transferred */\n	cmd.retries = 3;\n')
 open(z+'/../core/sdio_ops.c','w').write(s)
 
-# i.MX25: Interrupt liegt an, Status ist aber 0 -> Kernel schaltet den Interrupt sonst nach 100000 Mal ab
-import os
-q=sys.argv[2]+'/sdhci.c'; t=open(q).read()
-a="""	if (!intmask || intmask == 0xffffffff) {
-		result = IRQ_NONE;
-		goto out;
-	}
-
-	do {
-		DBG("""
-assert t.count(a)==1
-t=t.replace(a,"""	if (!intmask || intmask == 0xffffffff) {
-		result = IRQ_NONE;
-		/* i.MX25: line stuck without a status bit, re-arm the signals */
-		if (!intmask && ++host->spurious_irqs % 100 == 0 &&
-		    host->spurious_irqs <= 5000) {
-			pr_warn_ratelimited("%s: %u spurious interrupts, ier 0x%08x present 0x%08x\\n",
-					    mmc_hostname(host->mmc),
-					    host->spurious_irqs, host->ier,
-					    sdhci_readl(host, SDHCI_PRESENT_STATE));
-			sdhci_writel(host, 0, SDHCI_SIGNAL_ENABLE);
-			sdhci_writel(host, 0, SDHCI_INT_ENABLE);
-			sdhci_writel(host, host->ier, SDHCI_INT_ENABLE);
-			sdhci_writel(host, host->ier, SDHCI_SIGNAL_ENABLE);
-			result = IRQ_HANDLED;
+# Schreibbefehl ohne Antwort: der eSDHC meldet dauernd "Puffer frei", sdhci ignoriert das bis zum Reset, der im
+# Thread laeuft und wegen der Interrupts nie drankommt -> Kernel schaltet den Interrupt ab. Also PIO-Signale sperren.
+q=z+'/sdhci.c'; t=open(q).read(); i=t.index('static void sdhci_data_irq(')
+a="""		if (host->pending_reset)
+			return;
+"""
+j=t.index(a,i); assert j<t.index('\n}\n',i)
+t=t[:j]+"""		if (host->pending_reset) {
+			/*
+			 * i.MX25: "buffer ready" is raised again at once while
+			 * the failed transfer is still armed, which starves the
+			 * thread doing the reset. The next request enables the
+			 * PIO interrupts again.
+			 */
+			if (intmask & (SDHCI_INT_DATA_AVAIL | SDHCI_INT_SPACE_AVAIL)) {
+				host->ier &= ~(SDHCI_INT_DATA_AVAIL |
+					       SDHCI_INT_SPACE_AVAIL);
+				sdhci_writel(host, host->ier, SDHCI_INT_ENABLE);
+				sdhci_writel(host, host->ier, SDHCI_SIGNAL_ENABLE);
+			}
+			return;
 		}
-		goto out;
-	}
-	host->spurious_irqs = 0;
-
-	do {
-		DBG(""")
+"""+t[j+len(a):]
 open(q,'w').write(t)
-h=sys.argv[2]+'/sdhci.h'; t=open(sys.argv[1]+'/sdhci.h').read()
-a='	u32			ier;\n'; assert t.count(a)==1,'ier'
-open(h,'w').write(t.replace(a,'	unsigned int spurious_irqs;	/* consecutive interrupts without status */\n'+a))
+open(z+'/sdhci.h','w').write(open(o+'/sdhci.h').read())

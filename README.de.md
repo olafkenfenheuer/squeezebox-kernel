@@ -16,7 +16,7 @@ Getestet auf einem Radio, zusammen mit dem Player aus
 
 | Teil | Stand |
 |---|---|
-| WLAN (AR6002) | läuft mit WPA2: `ath6kl` um diesen Chip erweitert; knapp 16 Stunden ohne Trennung, etwa halbes Originaltempo (ohne DMA). Bekannter Fehler: Nach einem Neustart des Chips, vereinzelt auch beim Einschalten, kommt es manchmal nicht hoch |
+| WLAN (AR6002) | läuft mit WPA2: `ath6kl` um diesen Chip erweitert; knapp 16 Stunden ohne Trennung, etwa halbes Originaltempo (ohne DMA). 60 von 60 Neustarts des Chips hintereinander kamen hoch und verbanden sich |
 | LAN (RTL8201E) | läuft, 100 Mbit/s |
 | Ton (TLV320AIC3104) | spielt; der Original-Klangfilter für den Lautsprecher fehlt |
 | Display | läuft, auch die Helligkeit |

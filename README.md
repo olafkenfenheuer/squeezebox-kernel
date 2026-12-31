@@ -16,7 +16,7 @@ Tested on one radio, together with the player from
 
 | Part | Status |
 |---|---|
-| Wi-Fi (AR6002) | works with WPA2: `ath6kl` extended for this chip; almost 16 hours without a disconnect, about half the original speed (no DMA). Known fault: after a chip restart, occasionally also at boot, it sometimes does not come up |
+| Wi-Fi (AR6002) | works with WPA2: `ath6kl` extended for this chip; almost 16 hours without a disconnect, about half the original speed (no DMA). 60 of 60 chip restarts in a row came up and connected |
 | Ethernet (RTL8201E) | works, 100 Mbit/s |
 | Sound (TLV320AIC3104) | plays; the original speaker equaliser is missing |
 | Display | works, including brightness |
@@ -33,7 +33,7 @@ Tested on one radio, together with the player from
   - `baby-msp430.c` – knobs, light sensor, battery, clock; deliberately cannot reprogram the controller
   - `baby-panel.c` – power-on sequence of the display panel
 - `ramboot/` – module that starts a kernel from RAM out of 2.6.26.8-rt16 (which has no kexec), plus helpers
-- `dauer/` – test scripts: endurance, music, display, keys, overnight run
+- `dauer/` – test scripts: endurance, music, display, keys, overnight run, Wi-Fi chip restarts (`CHIP=60 board/lauf.sh IP`)
 - `stock/iomux.txt` – pin registers read from a running radio; `board/pins.py` generates `pins.dtsi` from it
 
 Comments and script output are in German.
@@ -68,6 +68,11 @@ others:
 ## Pitfalls found along the way
 
 - SDIO works only without DMA; "complete" together with "timeout" means complete.
+- AR6002 falls asleep about 30 ms after reporting ready. A diagnostic window write to the sleeping chip gets no
+  answer and hangs it for good, so the driver sets the "no sleep" option before starting it. Sending the power mode
+  command instead crashed the firmware, apparently because the protocol version has to be written first.
+- When a write command gets no answer, the i.MX25 controller raises "buffer ready" endlessly. The interrupts starve
+  the thread that should reset it, until the kernel disables the interrupt. The driver now masks them.
 - AR6002 firmware uses a 2-byte message header and numbers auth modes and ciphers instead of using bits.
 - Do not reset the Ethernet PHY from Linux: it then comes up without auto-negotiation. The boot loader has
   already done it.

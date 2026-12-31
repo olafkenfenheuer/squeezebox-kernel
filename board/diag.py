@@ -34,4 +34,7 @@ s=s.replace(a,a+'		if (host->cmd->opcode == 53)\n			pr_info("DIAG cmd53 arg 0x%0
 a='	if (intmask & SDHCI_INT_DATA_TIMEOUT) {\n		host->data->error = -ETIMEDOUT;'
 assert s.count(a)==1,s.count(a)
 s=s.replace(a,'	if (intmask & (SDHCI_INT_DATA_TIMEOUT | SDHCI_INT_DATA_CRC | SDHCI_INT_DATA_END_BIT))\n		pr_info("DIAG daten int 0x%08x present 0x%08x\\n", intmask, sdhci_readl(host, SDHCI_PRESENT_STATE));\n'+a)
+a='				host->ier &= ~(SDHCI_INT_DATA_AVAIL |\n'
+assert s.count(a)==1
+s=s.replace(a,'				pr_info("DIAG maske int 0x%08x\\n", intmask);\n'+a)
 open(p,'w').write(s)

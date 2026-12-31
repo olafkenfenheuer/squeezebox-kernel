@@ -243,6 +243,7 @@ ed('txrx.c',
 '''),
  ('			if_idx = wmi_cmd_hdr_get_if_idx(\n				(struct wmi_cmd_hdr *) packet->buf);\n','			if_idx = ar->target_type == TARGET_TYPE_AR6002 ? 0 :\n				 wmi_cmd_hdr_get_if_idx(\n				(struct wmi_cmd_hdr *) packet->buf);\n'))
 ed('core.c',
+ ('	vfree(ar->fw);','	kvfree(ar->fw);	/* vmalloc or kmemdup, depending on the firmware format */'),
  ('module_param(debug_mask, uint, 0644);','module_param(debug_mask, uint, 0644);\nmodule_param_named(mac, ath6kl_ar6002_mac, charp, 0444);\nMODULE_PARM_DESC(mac, "MAC address for AR6002, replaces the one in the board data");'),
  ('unsigned int debug_mask;','unsigned int debug_mask;\nstatic char *ath6kl_ar6002_mac;'),
  ('	/* Indicate that WMI is enabled (although not ready yet) */','''	if (ar->target_type == TARGET_TYPE_AR6002) {
@@ -369,8 +370,32 @@ ed('init.c',
 		status = ath6kl_bmi_reg_write(ar, address, param);
 	}
 '''),
- ('	param = options | 0x20;\n','	param = options;\n	if (ar->target_type != TARGET_TYPE_AR6002)\n		param |= 0x20;\n'))
-ed('bmi.c',('	if (le32_to_cpu(targ_info->version) == TARGET_VERSION_SENTINAL) {','''	ath6kl_dbg(ATH6KL_DBG_BOOT, "target info word 0x%08x credits %d\\n",
+ ('	param = options | 0x20;\n','''	param = options;
+	/*
+	 * AR6002: stay awake. About 30 ms after "ready" the firmware would
+	 * sleep, and a diagnostic window write to the sleeping chip (see
+	 * ath6kl_set_host_app_area()) gets no answer and hangs it for good.
+	 */
+	if (ar->target_type == TARGET_TYPE_AR6002)
+		param |= ATH6KL_OPTION_SLEEP_DISABLE;
+	else
+		param |= 0x20;
+'''))
+# Firmware-Laenge ist nicht durch 4 teilbar: das Original kopiert bis zu 3 Bytes hinter dem Pufferende zum Chip
+ed('bmi.c',
+ ('''				/* align it with 4 bytes */
+				len_remain = len_remain +
+					     (4 - (len_remain & 3));
+				memcpy(aligned_buf, src, len_remain);
+				src = aligned_buf;
+''','''				/* align it with 4 bytes, pad with zeros */
+				memset(aligned_buf, 0, sizeof(aligned_buf));
+				memcpy(aligned_buf, src, len_remain);
+				src = aligned_buf;
+				len = roundup(len, 4);
+				len_remain = roundup(len_remain, 4);
+'''),
+ ('	if (le32_to_cpu(targ_info->version) == TARGET_VERSION_SENTINAL) {','''	ath6kl_dbg(ATH6KL_DBG_BOOT, "target info word 0x%08x credits %d\\n",
 		   le32_to_cpu(targ_info->version), ar->bmi.cmd_credits);
 
 	if (le32_to_cpu(targ_info->version) == TARGET_VERSION_SENTINAL) {'''))

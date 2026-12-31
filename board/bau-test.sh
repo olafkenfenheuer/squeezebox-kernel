@@ -13,6 +13,7 @@ if [ -n "$DAUER" ]; then cp /w/dauer/dauer.sh /w/dauer/dauer.conf $I/etc/; chmod
 if [ -n "$MUSIK" ]; then cp /w/dauer/musik.sh $I/etc/dauer.sh; cp /w/dauer/dauer.conf $I/etc/; chmod +x $I/etc/dauer.sh; ln -sf busybox $I/bin/tar; fi
 if [ -n "$ANZEIGE" ]; then cp /w/dauer/anzeige.sh $I/etc/dauer.sh; cp /w/dauer/dauer.conf $I/etc/; chmod +x $I/etc/dauer.sh; cp /w/dauer/fbtool $I/bin/; for a in tar hexdump tee sort uniq cmp dd find od; do ln -sf busybox $I/bin/$a; done; fi
 if [ -n "$NACHT" ]; then cp /w/dauer/nacht.sh $I/etc/dauer.sh; { cat /w/dauer/dauer.conf; echo "NACHT=$NACHT"; } > $I/etc/dauer.conf; chmod +x $I/etc/dauer.sh; cp /w/dauer/fbtool $I/bin/; for a in tar hexdump tee sort uniq; do ln -sf busybox $I/bin/$a; done; fi
+if [ -n "$CHIP" ]; then cp /w/dauer/chip.sh $I/etc/dauer.sh; echo "CHIP=$CHIP" > $I/etc/dauer.conf; chmod +x $I/etc/dauer.sh; for a in tee hexdump; do ln -sf busybox $I/bin/$a; done; fi
 cat > $I/init <<'X'
 #!/bin/sh
 mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev 2>/dev/null
