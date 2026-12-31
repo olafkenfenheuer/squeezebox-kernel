@@ -1,0 +1,42 @@
+--- orig/phy/realtek_main.c
++++ linux-6.18.71/drivers/net/phy/realtek/realtek_main.c
+@@ -1738,8 +1738,21 @@
+ 	return IRQ_HANDLED;
+ }
+ 
++/* RMII, 50 MHz TX clock driven by the PHY; lost on every hardware reset */
++#define RTL8201E_TEST_REG			0x19
++#define RTL8201E_TEST_RMII			BIT(10)
++
++static int rtl8201e_config_init(struct phy_device *phydev)
++{
++	return phy_write(phydev, RTL8201E_TEST_REG, RTL8201E_TEST_RMII);
++}
++
+ static struct phy_driver realtek_drvs[] = {
+ 	{
++		PHY_ID_MATCH_EXACT(0x001cc815),
++		.name		= "RTL8201E Fast Ethernet",
++		.config_init	= rtl8201e_config_init,
++	}, {
+ 		PHY_ID_MATCH_EXACT(0x00008201),
+ 		.name           = "RTL8201CP Ethernet",
+ 		.read_page	= rtl821x_read_page,
+--- orig/fec/fec_main.c
++++ linux-6.18.71/drivers/net/ethernet/freescale/fec_main.c
+@@ -1236,8 +1236,14 @@
+ 			u32 cfgr;
+ 			/* disable the gasket and wait */
+ 			writel(0, fep->hwp + FEC_MIIGSK_ENR);
+-			while (readl(fep->hwp + FEC_MIIGSK_ENR) & 4)
++			/* needs the 50 MHz clock, which the PHY may not drive yet */
++			for (int i = 0; readl(fep->hwp + FEC_MIIGSK_ENR) & 4; i++) {
++				if (i == 1000) {
++					netdev_info(ndev, "no RMII clock yet\n");
++					break;
++				}
+ 				udelay(1);
++			}
+ 
+ 			/*
+ 			 * configure the gasket:

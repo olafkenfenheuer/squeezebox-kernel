@@ -29,7 +29,7 @@ D=/sys/bus/i2c/devices/1-0010; for f in fw ambient charger_state battery_charge 
 for e in /sys/class/input/event*; do melde "EINGABE ${e##*/} $(cat $e/device/name)"; done
 melde "MIXER fehler=[$M]"
 frist 30 wget -q -O /tmp/player $PC/player; chmod +x /tmp/player
-export HOME=/tmp TZ=CET-1CEST,M3.5.0,M10.5.0/3; echo 9 > /tmp/.sendspin.vol
+export SENDSPIN_WEICHE_AUS=/tmp/weiche-aus HOME=/tmp TZ=CET-1CEST,M3.5.0,M10.5.0/3; echo 9 > /tmp/.sendspin.vol
 /tmp/player -u "$URL" "$NAME" > /tmp/player.log 2>&1 & pp=$!
 melde "PLAYER gestartet"
 ( cs=; while :; do frist 8 wget -q -O /tmp/cmd $PC/cmd 2>/dev/null; n=$(head -n 1 /tmp/cmd 2>/dev/null)

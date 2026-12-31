@@ -1,0 +1,45 @@
+--- orig/sdma/imx-sdma.c
++++ linux-6.18.71/drivers/dma/imx-sdma.c
+@@ -1722,6 +1722,25 @@
+ 	return NULL;
+ }
+ 
++static void sdma_iram_chunk(struct gen_pool *pool, struct gen_pool_chunk *chunk,
++			    void *data)
++{
++	dma_addr_t *addr = data;
++
++	if (*addr >= chunk->phys_addr &&
++	    *addr - chunk->phys_addr <= chunk->end_addr - chunk->start_addr)
++		*addr = 0;
++}
++
++static bool sdma_addr_in_iram(struct sdma_engine *sdma, dma_addr_t addr)
++{
++	if (!sdma->iram_pool || !addr)
++		return false;
++
++	gen_pool_for_each_chunk(sdma->iram_pool, sdma_iram_chunk, &addr);
++	return !addr;
++}
++
+ static struct dma_async_tx_descriptor *sdma_prep_dma_cyclic(
+ 		struct dma_chan *chan, dma_addr_t dma_addr, size_t buf_len,
+ 		size_t period_len, enum dma_transfer_direction direction,
+@@ -1741,6 +1760,16 @@
+ 
+ 	sdma_config_write(chan, &sdmac->slave_config, direction);
+ 
++	/*
++	 * mcu_2_shp fetches its data with the burst DMA unit, which only
++	 * reaches external memory. Internal memory needs another ROM script.
++	 */
++	if (direction == DMA_MEM_TO_DEV &&
++	    sdmac->peripheral_type == IMX_DMATYPE_SSI_SP &&
++	    sdma->script_addrs->per_2_shp_addr > 0 &&
++	    sdma_addr_in_iram(sdma, dma_addr))
++		sdmac->pc_to_device = sdma->script_addrs->per_2_shp_addr;
++
+ 	desc = sdma_transfer_init(sdmac, direction, num_periods);
+ 	if (!desc)
+ 		goto err_out;

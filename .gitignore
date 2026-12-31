@@ -10,7 +10,7 @@
 /dauer/*
 !/dauer/*.sh
 !/dauer/server.py
-!/dauer/fbtool.c
+!/dauer/*.c
 !/dauer/dauer.conf.example
 /dauer/cmd.sh
 !/docker/

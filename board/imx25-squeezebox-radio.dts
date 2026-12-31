@@ -150,7 +150,7 @@
 	pinctrl-names = "default";
 	pinctrl-0 = <&pinctrl_fec>;
 	/* kein phy-reset-gpios: der Bootloader hat den Chip schon zurueckgesetzt, ein
-	 * Reset von hier (GPIO1_26) liest falsche Grundeinstellungen ein */
+	 * Reset von hier (GPIO1_26) liest falsche Grundeinstellungen ein, dann keine Verbindung */
 	phy-handle = <&ethphy>;
 	status = "okay";
 
@@ -265,6 +265,9 @@
 		partition@80000 { label = "ubi"; reg = <0x80000 0x7ec0000>; };
 	};
 };
+
+/* Tonpuffer und SDMA-Beschreiber im internen Speicher, wie Logitech (CONFIG_SND_MXC_SOC_IRAM) */
+&sdma { iram = <&iram>; };
 
 &ssi1 { status = "okay"; };
 

@@ -17,8 +17,8 @@ Tested on one radio, together with the player from
 | Part | Status |
 |---|---|
 | Wi-Fi (AR6002) | works with WPA2: `ath6kl` extended for this chip; almost 16 hours without a disconnect, about half the original speed (no DMA). 60 of 60 chip restarts in a row came up and connected |
-| Ethernet (RTL8201E) | works, 100 Mbit/s |
-| Sound (TLV320AIC3104) | plays; the original speaker equaliser is missing |
+| Ethernet (RTL8201E) | works, 100 Mbit/s; switching between cable and Wi-Fi while playing works |
+| Sound (TLV320AIC3104) | plays; a microphone comparison with the original system differs by at most 0.5 dB on average in five bands. The speaker crossover is part of the player (v0.6.10 or later). The amplifier is still switched by the test scripts |
 | Display | works, including brightness |
 | Keys and both knobs | work |
 | Light sensor, clock (MSP430) | work |
@@ -33,7 +33,7 @@ Tested on one radio, together with the player from
   - `baby-msp430.c` – knobs, light sensor, battery, clock; deliberately cannot reprogram the controller
   - `baby-panel.c` – power-on sequence of the display panel
 - `ramboot/` – module that starts a kernel from RAM out of 2.6.26.8-rt16 (which has no kexec), plus helpers
-- `dauer/` – test scripts: endurance, music, display, keys, overnight run, Wi-Fi chip restarts (`CHIP=60 board/lauf.sh IP`)
+- `dauer/` – test scripts: endurance, music, display, keys, overnight run, cable/Wi-Fi switching, audio FIFO underruns, Wi-Fi chip restarts (`CHIP=60 board/lauf.sh IP`)
 - `stock/iomux.txt` – pin registers read from a running radio; `board/pins.py` generates `pins.dtsi` from it
 
 Comments and script output are in German.
@@ -76,6 +76,10 @@ others:
 - AR6002 firmware uses a 2-byte message header and numbers auth modes and ciphers instead of using bits.
 - Do not reset the Ethernet PHY from Linux: it then comes up without auto-negotiation. The boot loader has
   already done it.
+- The audio buffer has to be in internal RAM, as in the original kernel. From external RAM the FIFO ran empty every few
+  seconds, which apparently swapped left and right (tweeter and woofer). Internal RAM also needs another SDMA ROM script
+  (`per_2_shp`); with `mcu_2_shp` the speaker plays loud noise.
+- Reset the SSI in probe: interrupt enable bits left over from the old kernel cause an interrupt storm.
 - The LCD needs inverted HSYNC, VSYNC and OE, otherwise the panel stays white.
 - The key matrix is numbered row × 4 + column.
 

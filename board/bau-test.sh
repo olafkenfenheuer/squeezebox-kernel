@@ -14,6 +14,10 @@ if [ -n "$MUSIK" ]; then cp /w/dauer/musik.sh $I/etc/dauer.sh; cp /w/dauer/dauer
 if [ -n "$ANZEIGE" ]; then cp /w/dauer/anzeige.sh $I/etc/dauer.sh; cp /w/dauer/dauer.conf $I/etc/; chmod +x $I/etc/dauer.sh; cp /w/dauer/fbtool $I/bin/; for a in tar hexdump tee sort uniq cmp dd find od; do ln -sf busybox $I/bin/$a; done; fi
 if [ -n "$NACHT" ]; then cp /w/dauer/nacht.sh $I/etc/dauer.sh; { cat /w/dauer/dauer.conf; echo "NACHT=$NACHT"; } > $I/etc/dauer.conf; chmod +x $I/etc/dauer.sh; cp /w/dauer/fbtool $I/bin/; for a in tar hexdump tee sort uniq; do ln -sf busybox $I/bin/$a; done; fi
 if [ -n "$CHIP" ]; then cp /w/dauer/chip.sh $I/etc/dauer.sh; echo "CHIP=$CHIP" > $I/etc/dauer.conf; chmod +x $I/etc/dauer.sh; for a in tee hexdump; do ln -sf busybox $I/bin/$a; done; fi
+if [ -n "$WECHSEL" ]; then   # Kabel im Betrieb stecken/ziehen, mit dem echten Startskript des Players (Ordner /p)
+  cp /w/dauer/wechsel.sh $I/etc/dauer.sh; cp /w/dauer/dauer.conf $I/etc/; cp /p/radio/sendspin-radio.sh $I/etc/; chmod +x $I/etc/*.sh; mkdir -p $I/usr/bin $I/sbin $I/var/log $I/etc/network; cp $R/etc/network/udhcpc_action $I/etc/network/
+  for a in tar hexdump tee touch killall pidof logger sync sort uniq; do ln -sf busybox $I/bin/$a; done; for a in ifconfig route; do ln -sf ../bin/busybox $I/sbin/$a; done; ln -sf ../../bin/busybox $I/usr/bin/logger; cp /w/dauer/fbtool $I/bin/
+fi
 cat > $I/init <<'X'
 #!/bin/sh
 mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev 2>/dev/null

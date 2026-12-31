@@ -14,3 +14,5 @@
 	};
 };
 &nfc { status = "disabled"; };
+/* ab 0x78012000: Uebergabe und Protokoll des Teststarts, nicht fuer den Tonpuffer */
+&iram { reg = <0x78000000 0x12000>; };

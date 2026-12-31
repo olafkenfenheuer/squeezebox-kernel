@@ -6,6 +6,9 @@ diff -u orig/ath6kl $W | grep -v "^Only" > board/ath6kl-ar6002.patch || true
 for f in sdhci.c sdhci.h sdhci-esdhc-imx.c; do diff -u orig/mmc/$f $M/$f || true; done > board/sdhci-imx25.patch; diff -u orig/mmc/sdio_ops.c linux-6.18.71/drivers/mmc/core/sdio_ops.c >> board/sdhci-imx25.patch || true
 python3 -I board/patch-fb.py orig/fb linux-6.18.71/drivers/video/fbdev
 diff -u orig/fb linux-6.18.71/drivers/video/fbdev | grep -v "^Only" > board/fb-squeezebox.patch || true
+P=linux-6.18.71/drivers/net/phy/realtek; E=linux-6.18.71/drivers/net/ethernet/freescale; python3 -I board/patch-phy.py orig/phy $P orig/fec $E; { diff -u orig/phy/realtek_main.c $P/realtek_main.c; diff -u orig/fec/fec_main.c $E/fec_main.c; } > board/phy-rtl8201e.patch || true
+python3 -I board/patch-ssi.py orig/ssi linux-6.18.71/sound/soc/fsl; for f in fsl_ssi.c imx-pcm-dma.c; do diff -u orig/ssi/$f linux-6.18.71/sound/soc/fsl/$f || true; done > board/ssi-squeezebox.patch
+python3 -I board/patch-sdma.py orig/sdma linux-6.18.71/drivers/dma; diff -u orig/sdma/imx-sdma.c linux-6.18.71/drivers/dma/imx-sdma.c > board/sdma-iram.patch || true
 I=linux-6.18.71/drivers/input/misc; cp board/baby-msp430.c $I/; { cat orig/input/Makefile; echo 'obj-$(CONFIG_RTC_CLASS) += baby-msp430.o'; } > $I/Makefile
 [ "$1" = diag ] && python3 -I board/diag.py; wc -l board/*.patch
 sed -i -E 's/^((---|\+\+\+) [^\t]+)\t.*/\1/' board/*.patch   # Zeitstempel weg, sonst aendern sich die Dateien bei jedem Lauf

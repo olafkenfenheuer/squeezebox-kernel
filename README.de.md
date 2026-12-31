@@ -17,8 +17,8 @@ Getestet auf einem Radio, zusammen mit dem Player aus
 | Teil | Stand |
 |---|---|
 | WLAN (AR6002) | läuft mit WPA2: `ath6kl` um diesen Chip erweitert; knapp 16 Stunden ohne Trennung, etwa halbes Originaltempo (ohne DMA). 60 von 60 Neustarts des Chips hintereinander kamen hoch und verbanden sich |
-| LAN (RTL8201E) | läuft, 100 Mbit/s |
-| Ton (TLV320AIC3104) | spielt; der Original-Klangfilter für den Lautsprecher fehlt |
+| LAN (RTL8201E) | läuft, 100 Mbit/s; der Wechsel zwischen Kabel und WLAN bei laufender Musik klappt |
+| Ton (TLV320AIC3104) | spielt; im Mikrofonvergleich mit dem Originalsystem im Mittel höchstens 0,5 dB Unterschied in fünf Tonbereichen. Die Frequenzweiche für die Lautsprecher steckt im Player (ab v0.6.10). Den Verstärker schalten noch die Testskripte |
 | Display | läuft, auch die Helligkeit |
 | Tasten und beide Drehknöpfe | laufen |
 | Lichtsensor, Uhr (MSP430) | laufen |

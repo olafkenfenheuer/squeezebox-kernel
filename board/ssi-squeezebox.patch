@@ -1,0 +1,23 @@
+--- orig/ssi/fsl_ssi.c
++++ linux-6.18.71/sound/soc/fsl/fsl_ssi.c
+@@ -1561,6 +1561,10 @@
+ 	if (ssi->irq < 0)
+ 		return ssi->irq;
+ 
++	/* Start from a clean state: a previous kernel may have left the SSI running */
++	regmap_write(ssi->regs, REG_SSI_SCR, 0);
++	regmap_write(ssi->regs, REG_SSI_SIER, 0);
++
+ 	/* Set software limitations for synchronous mode except AC97 */
+ 	if (ssi->synchronous && !fsl_ssi_is_ac97(ssi)) {
+ 		ssi->cpu_dai_drv.symmetric_rate = 1;
+--- orig/ssi/imx-pcm-dma.c
++++ linux-6.18.71/sound/soc/fsl/imx-pcm-dma.c
+@@ -32,6 +32,7 @@
+ static const struct snd_dmaengine_pcm_config imx_dmaengine_pcm_config = {
+ 	.prepare_slave_config = snd_dmaengine_pcm_prepare_slave_config,
+ 	.compat_filter_fn = filter,
++	.prealloc_buffer_size = 48 * 1024,
+ };
+ 
+ int imx_pcm_dma_init(struct platform_device *pdev)
