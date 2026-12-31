@@ -16,7 +16,7 @@ Tested on one radio, together with the player from
 
 | Part | Status |
 |---|---|
-| Wi-Fi (AR6002) | works with WPA2: `ath6kl` extended for this chip; 30 minutes without a disconnect, about half the original speed (no DMA) |
+| Wi-Fi (AR6002) | works with WPA2: `ath6kl` extended for this chip; almost 16 hours without a disconnect, about half the original speed (no DMA). Known fault: after a chip restart, occasionally also at boot, it sometimes does not come up |
 | Ethernet (RTL8201E) | works, 100 Mbit/s |
 | Sound (TLV320AIC3104) | plays; the original speaker equaliser is missing |
 | Display | works, including brightness |
@@ -24,7 +24,7 @@ Tested on one radio, together with the player from
 | Light sensor, clock (MSP430) | work |
 | Battery | registers readable; not tested, the test radio has none |
 | Power-off, infrared, line-in | missing or untested |
-| Long-term stability | open |
+| Long-term stability | one overnight run of 15 h 50 min on Wi-Fi: 1249 of 1249 transfers of 2 MB correct, no hang, no player restart; no music was playing. Longer runs are still open |
 
 ## Layout
 

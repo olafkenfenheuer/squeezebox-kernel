@@ -31,16 +31,17 @@ chip_neu() {
 	j=0; while [ ! -d /sys/class/net/wlan0 ] && [ $j -lt 20 ]; do sleep 1; j=$((j+1)); done; [ -d /sys/class/net/wlan0 ] || { merke "B wlan0 fehlt"; return 1; }
 	sleep 1; ifconfig wlan0 down; ip link set wlan0 name eth1; ifconfig eth1 up
 	wpa_supplicant -Dwext -ieth1 -c/tmp/w.conf > /tmp/w.log 2>&1 &
-	sleep 12; dhcp; warte_netz 40
+	i=0; while [ $i -lt 20 ]; do $W status 2>/dev/null | grep -q "wpa_state=COMPLETED" && break; sleep 1; i=$((i+1)); done
+	[ $i -lt 20 ] || return 1; dhcp; warte_netz 30
 }
 reparatur() {
 	haenger=$((haenger+1)); t0=$(up); merke "HAENGER $haenger beginnt"; zustand
 	netz && { melde "HAENGER $haenger von selbst vorbei nach $(( $(up)-t0 ))s"; return 0; }
 	$W reassociate >/dev/null 2>&1
 	warte_netz 60 && { melde "HAENGER $haenger behoben durch A (neu verbinden) nach $(( $(up)-t0 ))s"; return 0; }
-	for v in 1 2 3 4 5; do
+	for v in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
 		merke "B Versuch $v"; chip_neu && { melde "HAENGER $haenger behoben durch B (Chip-Neustart $v) nach $(( $(up)-t0 ))s"; return 0; }
-		dmesg | grep -v "NACHT:\|TEST:" | tail -n 5 | cut -c1-150 | while read l; do merke "B kern $l"; done; sleep $((v*60))
+		dmesg | grep -v "NACHT:\|TEST:" | tail -n 5 | cut -c1-150 | while read l; do merke "B kern $l"; done; [ $v -lt 8 ] && sleep 10 || sleep 120
 	done
 	merke "HAENGER $haenger NICHT behoben, zurueck ins alte System"; return 1
 }
