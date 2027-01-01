@@ -6,8 +6,8 @@
  * Based on the vendor driver, Copyright 2009 Logitech
  * (Richard Titmuss <richard_titmuss@logitech.com>).
  *
- * Left out on purpose: reprogramming the controller, writing its battery
- * values and the power-off command.
+ * Left out on purpose: reprogramming the controller and writing its battery
+ * values.
  */
 #include <linux/hwmon-sysfs.h>
 #include <linux/i2c.h>
@@ -15,6 +15,7 @@
 #include <linux/interrupt.h>
 #include <linux/delay.h>
 #include <linux/module.h>
+#include <linux/reboot.h>
 #include <linux/rtc.h>
 #include <linux/unaligned.h>
 
@@ -28,6 +29,8 @@
 #define REG_VOL		21
 #define REG_IR		30
 #define REG_TIME	70
+#define REG_KILL	99
+#define KILL_POWER_OFF	0xde
 
 #define MAX_FAILURES	10
 #define PAUSE		(10 * HZ)
@@ -177,6 +180,20 @@ static void baby_msp430_stop(void *data)
 		enable_irq(msp->client->irq);
 }
 
+/* runs with interrupts off, the I2C controller then works by polling */
+static int baby_msp430_power_off(struct sys_off_data *data)
+{
+	struct baby_msp430 *msp = data->cb_data;
+	int i;
+
+	for (i = 0; i < 20; i++) {
+		i2c_smbus_write_byte_data(msp->client, REG_KILL, KILL_POWER_OFF);
+		mdelay(100);
+	}
+
+	return NOTIFY_DONE;
+}
+
 static int baby_msp430_probe(struct i2c_client *client)
 {
 	struct device *dev = &client->dev;
@@ -223,6 +240,12 @@ static int baby_msp430_probe(struct i2c_client *client)
 	if (ret)
 		return dev_err_probe(dev, ret, "no interrupt\n");
 	ret = devm_add_action_or_reset(dev, baby_msp430_stop, msp);
+	if (ret)
+		return ret;
+
+	ret = devm_register_sys_off_handler(dev, SYS_OFF_MODE_POWER_OFF,
+					    SYS_OFF_PRIO_DEFAULT,
+					    baby_msp430_power_off, msp);
 	if (ret)
 		return ret;
 

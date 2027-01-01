@@ -19,14 +19,15 @@ Tested on one radio, together with the player from
 | Wi-Fi (AR6002) | works with WPA2: `ath6kl` extended for this chip; 18 hours without a disconnect (before DMA was added). Larger transfers now use DMA: about 1 MB/s while music plays, load 60 % instead of about 70 %, ten downloads of 2 MB correct. 60 of 60 chip restarts in a row came up and connected |
 | Ethernet (RTL8201E) | works, 100 Mbit/s; switching between cable and Wi-Fi while playing works |
 | Sound (TLV320AIC3104) | plays; a microphone comparison with the original system differs by at most 0.5 dB on average in five bands. The speaker crossover is part of the player (v0.6.10 or later). The kernel switches the amplifier on only while sound is playing |
-| Headphone socket | detection by polling the codec, as in the original; not yet tested with real headphones |
+| Headphone socket | works: detected by polling the codec, as in the original; the speaker goes silent and returns when unplugged |
 | Flash (NAND, UBI) | reading works: boot loader, kernel and system volumes have the same checksums as on the original system, cramfs and UBIFS mount read-only. Tested only with the write lock (`FLASH=1`, `mxc_nand.readonly=1`); writing is untested |
 | Original system on the new kernel | starts from flash (`WURZEL=minutes`): cramfs and UBIFS read-only, all changes in RAM, with the normal player and settings and without a PC; `reboot` returns to the old kernel. Tested briefly so far |
 | Display | works, including brightness |
 | Keys and both knobs | work |
 | Light sensor, clock (MSP430) | work |
 | Battery | registers readable; not tested, the test radio has none |
-| Power-off, infrared, line-in | missing or untested |
+| Power-off | works: `poweroff` cuts the power, the power key starts the radio again |
+| Infrared, line-in | missing or untested |
 | Long-term stability | 18 hours on Wi-Fi with music: 1177 of 1177 transfers of 2 MB correct, no hang, no player restart, no gap at the sound interface in 1172 samples; the player itself logged 26 underruns; in a later recording they coincided with the end of the test downloads. With DMA, ten downloads caused none. Before that 15 h 50 min without music, also without errors. Longer runs are still open |
 
 ## Layout
