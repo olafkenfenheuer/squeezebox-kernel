@@ -1,6 +1,43 @@
 --- orig/mmc/sdhci.c
 +++ linux-6.18.71/drivers/mmc/host/sdhci.c
-@@ -3456,8 +3456,21 @@
+@@ -685,7 +685,7 @@
+ 		/* Switch ownership to the DMA */
+ 		dma_sync_single_for_device(mmc_dev(host->mmc),
+ 					   host->bounce_addr,
+-					   host->bounce_buffer_size,
++					   length,
+ 					   mmc_get_dma_dir(data));
+ 		/* Just a dummy value */
+ 		sg_count = 1;
+@@ -1124,6 +1124,9 @@
+ 
+ 		host->flags |= SDHCI_REQ_USE_DMA;
+ 
++		if (data->blksz * data->blocks < host->dma_min_len)
++			host->flags &= ~SDHCI_REQ_USE_DMA;
++
+ 		/*
+ 		 * FIXME: This doesn't account for merging when mapping the
+ 		 * scatterlist.
+@@ -3122,7 +3125,7 @@
+ 				}
+ 				dma_sync_single_for_cpu(mmc_dev(host->mmc),
+ 							host->bounce_addr,
+-							host->bounce_buffer_size,
++							length,
+ 							DMA_FROM_DEVICE);
+ 				sg_copy_from_buffer(data->sg,
+ 						    data->sg_len,
+@@ -3132,7 +3135,7 @@
+ 				/* No copying, just switch ownership */
+ 				dma_sync_single_for_cpu(mmc_dev(host->mmc),
+ 							host->bounce_addr,
+-							host->bounce_buffer_size,
++							data->blksz * data->blocks,
+ 							mmc_get_dma_dir(data));
+ 			}
+ 		} else {
+@@ -3456,8 +3459,21 @@
  		 * circuits. Until that is done, there very well might be more
  		 * interrupts, so ignore them in that case.
  		 */
@@ -23,7 +60,7 @@
  
  		pr_err("%s: Got data interrupt 0x%08x even though no data operation was in progress.\n",
  		       mmc_hostname(host->mmc), (unsigned)intmask);
-@@ -3467,6 +3480,10 @@
+@@ -3467,6 +3483,10 @@
  		return;
  	}
  
@@ -34,16 +71,73 @@
  	if (intmask & SDHCI_INT_DATA_TIMEOUT) {
  		host->data->error = -ETIMEDOUT;
  		sdhci_err_stats_inc(host, DAT_TIMEOUT);
+@@ -3511,7 +3531,8 @@
+ 		 * should return a valid address to continue from, but as
+ 		 * some controllers are faulty, don't trust them.
+ 		 */
+-		if (intmask & SDHCI_INT_DMA_END) {
++		if ((intmask & SDHCI_INT_DMA_END) &&
++		    !(intmask & SDHCI_INT_DATA_END)) {
+ 			dma_addr_t dmastart, dmanow;
+ 
+ 			dmastart = sdhci_sdma_address(host);
+@@ -3522,10 +3543,14 @@
+ 			dmanow = (dmanow &
+ 				~((dma_addr_t)SDHCI_DEFAULT_BOUNDARY_SIZE - 1)) +
+ 				SDHCI_DEFAULT_BOUNDARY_SIZE;
+-			host->data->bytes_xfered = dmanow - dmastart;
+-			DBG("DMA base %pad, transferred 0x%06x bytes, next %pad\n",
+-			    &dmastart, host->data->bytes_xfered, &dmanow);
+-			sdhci_set_sdma_addr(host, dmanow);
++			/* i.MX25 also raises this once all data is moved */
++			if (dmanow - dmastart <
++			    host->data->blksz * host->data->blocks) {
++				host->data->bytes_xfered = dmanow - dmastart;
++				DBG("DMA base %pad, transferred 0x%06x bytes, next %pad\n",
++				    &dmastart, host->data->bytes_xfered, &dmanow);
++				sdhci_set_sdma_addr(host, dmanow);
++			}
+ 		}
+ 
+ 		if (intmask & SDHCI_INT_DATA_END) {
+--- orig/mmc/sdhci.h
++++ linux-6.18.71/drivers/mmc/host/sdhci.h
+@@ -543,6 +543,7 @@
+ 	char *bounce_buffer;	/* For packing SDMA reads/writes */
+ 	dma_addr_t bounce_addr;
+ 	unsigned int bounce_buffer_size;
++	unsigned int dma_min_len;	/* shorter transfers use PIO */
+ 
+ 	const struct sdhci_ops *ops;	/* Low level hw interface */
+ 
 --- orig/mmc/sdhci-esdhc-imx.c
 +++ linux-6.18.71/drivers/mmc/host/sdhci-esdhc-imx.c
-@@ -2005,6 +2005,11 @@
+@@ -438,6 +438,14 @@
+ }
+ 
+ #define DRIVER_NAME "sdhci-esdhc-imx"
++
++static bool imx25_dma = true;
++module_param(imx25_dma, bool, 0644);
++MODULE_PARM_DESC(imx25_dma, "Use SDMA on i.MX25 (default: on)");
++static uint imx25_dma_min = 512;
++module_param(imx25_dma_min, uint, 0644);
++MODULE_PARM_DESC(imx25_dma_min, "Shorter transfers use PIO on i.MX25");
++
+ #define ESDHC_IMX_DUMP(f, x...) \
+ 	pr_err("%s: " DRIVER_NAME ": " f, mmc_hostname(host->mmc), ## x)
+ static void esdhc_dump_debug_regs(struct sdhci_host *host)
+@@ -2005,6 +2013,14 @@
  
  	sdhci_esdhc_imx_hwinit(host);
  
-+	/* the vendor kernel used PIO only on this SoC */
-+	if (is_imx25_esdhc(imx_data))
-+		host->quirks |= SDHCI_QUIRK_BROKEN_DMA |
-+				SDHCI_QUIRK_BROKEN_ADMA;
++	/* ADMA is broken, SDMA returns wrong data for short reads */
++	if (is_imx25_esdhc(imx_data)) {
++		host->quirks |= SDHCI_QUIRK_BROKEN_ADMA;
++		if (!imx25_dma)
++			host->quirks |= SDHCI_QUIRK_BROKEN_DMA;
++		host->dma_min_len = imx25_dma_min;
++	}
 +
  	err = sdhci_add_host(host);
  	if (err)

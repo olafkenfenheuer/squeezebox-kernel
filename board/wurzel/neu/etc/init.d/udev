@@ -1,0 +1,4 @@
+#!/bin/sh
+# Der neue Kernel legt /dev selbst an
+mkdir -p /dev/pts /dev/shm; /bin/mount -t devpts devpts /dev/pts
+exit 0

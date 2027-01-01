@@ -1,0 +1,3 @@
+#!/bin/sh
+# den Watchdog bedient der Teststart, zeitlich begrenzt
+exit 0

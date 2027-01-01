@@ -1,0 +1,21 @@
+#!/bin/sh
+# WLAN mit ath6kl: gleiche Aufrufe wie im Original (start|stop), stop macht den Chip ueber den SDIO-Anschluss stromlos
+D=/sys/bus/platform/drivers/sdhci-esdhc-imx; G=53fb4000.mmc
+case "$1" in
+start)
+	[ -e $D/$G ] || echo $G > $D/bind
+	n=0; while [ ! -d /sys/class/net/wlan0 ] && [ ! -d /sys/class/net/eth1 ] && [ $n -lt 20 ]; do sleep 1; n=$((n+1)); done
+	if [ -d /sys/class/net/wlan0 ]; then sleep 1; ifconfig wlan0 down; /bin/busybox ip link set wlan0 name eth1; fi
+	[ -d /sys/class/net/eth1 ] || { /usr/bin/logger -s "wlan: failed"; exit 1; }
+	ifconfig eth1 up
+	/usr/sbin/wpa_supplicant -B -Dwext -ieth1 -c/etc/wpa_supplicant.conf; sleep 1
+	/usr/sbin/wpa_cli -B -a/etc/network/wpa_action
+	/usr/bin/logger -s "wlan started" ;;
+stop)
+	killall wpa_cli; killall wpa_supplicant
+	[ -r /var/run/udhcpc.eth1.pid ] && kill `cat /var/run/udhcpc.eth1.pid`
+	sleep 1; ifconfig eth1 down; echo $G > $D/unbind
+	/usr/bin/logger -s "wlan stopped" ;;
+*)	echo "Usage: $0 {start|stop}"; exit 1 ;;
+esac
+exit 0

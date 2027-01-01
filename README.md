@@ -16,17 +16,18 @@ Tested on one radio, together with the player from
 
 | Part | Status |
 |---|---|
-| Wi-Fi (AR6002) | works with WPA2: `ath6kl` extended for this chip; 18 hours without a disconnect, about half the original speed (no DMA). 60 of 60 chip restarts in a row came up and connected |
+| Wi-Fi (AR6002) | works with WPA2: `ath6kl` extended for this chip; 18 hours without a disconnect (before DMA was added). Larger transfers now use DMA: about 1 MB/s while music plays, load 60 % instead of about 70 %, ten downloads of 2 MB correct. 60 of 60 chip restarts in a row came up and connected |
 | Ethernet (RTL8201E) | works, 100 Mbit/s; switching between cable and Wi-Fi while playing works |
 | Sound (TLV320AIC3104) | plays; a microphone comparison with the original system differs by at most 0.5 dB on average in five bands. The speaker crossover is part of the player (v0.6.10 or later). The kernel switches the amplifier on only while sound is playing |
 | Headphone socket | detection by polling the codec, as in the original; not yet tested with real headphones |
 | Flash (NAND, UBI) | reading works: boot loader, kernel and system volumes have the same checksums as on the original system, cramfs and UBIFS mount read-only. Tested only with the write lock (`FLASH=1`, `mxc_nand.readonly=1`); writing is untested |
+| Original system on the new kernel | starts from flash (`WURZEL=minutes`): cramfs and UBIFS read-only, all changes in RAM, with the normal player and settings and without a PC; `reboot` returns to the old kernel. Tested briefly so far |
 | Display | works, including brightness |
 | Keys and both knobs | work |
 | Light sensor, clock (MSP430) | work |
 | Battery | registers readable; not tested, the test radio has none |
 | Power-off, infrared, line-in | missing or untested |
-| Long-term stability | 18 hours on Wi-Fi with music: 1177 of 1177 transfers of 2 MB correct, no hang, no player restart, no gap at the sound interface in 1172 samples; the player itself logged 26 underruns, cause still open. Before that 15 h 50 min without music, also without errors. Longer runs are still open |
+| Long-term stability | 18 hours on Wi-Fi with music: 1177 of 1177 transfers of 2 MB correct, no hang, no player restart, no gap at the sound interface in 1172 samples; the player itself logged 26 underruns; in a later recording they coincided with the end of the test downloads. With DMA, ten downloads caused none. Before that 15 h 50 min without music, also without errors. Longer runs are still open |
 
 ## Layout
 
@@ -34,8 +35,9 @@ Tested on one radio, together with the player from
   - `patch-*.py` make the changes, the `*.patch` files show them as diffs
   - `baby-msp430.c` – knobs, light sensor, battery, clock; deliberately cannot reprogram the controller
   - `baby-panel.c` – power-on sequence of the display panel
+- `board/wurzel/` – start stage and replacement files for running the original system from flash on the new kernel
 - `ramboot/` – module that starts a kernel from RAM out of 2.6.26.8-rt16 (which has no kexec), plus helpers
-- `dauer/` – test scripts: endurance, music, display, keys, overnight run, cable/Wi-Fi switching, audio FIFO underruns, listening with a microphone (stores levels only, no recordings), Wi-Fi chip restarts (`CHIP=60 board/lauf.sh IP`)
+- `dauer/` – test scripts: endurance, music, display, keys, overnight run, cable/Wi-Fi switching, audio FIFO underruns, listening with a microphone (stores levels only, no recordings), Wi-Fi chip restarts (`CHIP=60 board/lauf.sh IP`), light monitoring in normal use (`alltag.sh`)
 - `stock/iomux.txt` – pin registers read from a running radio; `board/pins.py` generates `pins.dtsi` from it
 
 Comments and script output are in German.
@@ -69,7 +71,7 @@ others:
 
 ## Pitfalls found along the way
 
-- SDIO works only without DMA; "complete" together with "timeout" means complete.
+- SDIO with DMA failed on the very first short read, so transfers below 512 bytes use PIO, as in the vendor driver. "Complete" together with "timeout" means complete.
 - AR6002 falls asleep about 30 ms after reporting ready. A diagnostic window write to the sleeping chip gets no
   answer and hangs it for good, so the driver sets the "no sleep" option before starting it. Sending the power mode
   command instead crashed the firmware, apparently because the protocol version has to be written first.
@@ -78,6 +80,8 @@ others:
 - AR6002 firmware uses a 2-byte message header and numbers auth modes and ciphers instead of using bits.
 - Do not reset the Ethernet PHY from Linux: it then comes up without auto-negotiation. The boot loader has
   already done it.
+- The radio's original `wpa_supplicant` 0.6.9 crashes the AR6002 firmware under `ath6kl` about 12 seconds after starting;
+  2.9 from the community firmware works.
 - The audio buffer has to be in internal RAM, as in the original kernel. From external RAM the FIFO ran empty every few
   seconds, which apparently swapped left and right (tweeter and woofer). Internal RAM also needs another SDMA ROM script
   (`per_2_shp`); with `mcu_2_shp` the speaker plays loud noise.

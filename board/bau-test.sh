@@ -71,6 +71,12 @@ cat > $I/etc/dhcp.sh <<'X'
 #!/bin/sh
 case $1 in bound|renew) ifconfig $interface $ip netmask $subnet; for r in $router; do route add default gw $r dev $interface; done; echo "adresse $ip";; esac
 X
+if [ -n "$WURZEL" ]; then   # vorhandenes System vom Flash starten; der neue Player (Ordner /p) liegt bei
+  FLASH=1; rm -f $I/etc/*.sh $I/bin/wpa_supplicant $I/bin/wpa_cli $I/lib/libpthread* $I/lib/librt*; cp /w/board/wurzel/init $I/init; cp -a /w/board/wurzel/neu $I/neu
+  echo "MINUTEN=$WURZEL" > $I/minuten; mkdir -p $I/neu/usr/bin; cp /p/build/sendspin-radio $I/neu/usr/bin/
+  cp $R/usr/sbin/wpa_supplicant $I/neu/usr/sbin/   # 2.9: das alte 0.6.9 bringt den WLAN-Chip unter ath6kl zum Absturz
+  for a in chroot switch_root; do ln -sf busybox $I/bin/$a; done; touch $I/etc/dhcp.sh
+fi
 chmod +x $I/etc/dhcp.sh $I/init; mkdir -p /w/initrd; (cd $I; find . | cpio -o -H newc --quiet) > /w/initrd/radiotest.cpio
 cd /w/linux-6.18.71; mkdir -p $KBUILD_OUTPUT; D=arch/arm/boot/dts/nxp/imx
 cp /w/board/*.dts /w/board/pins.dtsi $D/

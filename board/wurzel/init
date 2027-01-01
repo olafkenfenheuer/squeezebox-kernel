@@ -1,0 +1,26 @@
+#!/bin/sh
+# Startet das vorhandene System vom Flash mit dem neuen Kernel. Der Flash wird nur gelesen (mxc_nand.readonly=1),
+# alle Aenderungen landen im Arbeitsspeicher. Nach MINUTEN wird der Watchdog nicht mehr bedient: Rueckkehr ins alte System.
+mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev 2>/dev/null
+exec >/dev/kmsg 2>&1
+. /minuten
+k() { while read l; do echo "TEST: $l"; done; }
+zurueck() { echo "TEST: ABBRUCH $*"; sleep 1; pmem w16 0x53fdc000 0x24; sleep 200; }
+wd() { pmem w16 0x53fdc002 0x5555; pmem w16 0x53fdc002 0xaaaa; }
+echo "TEST: === START WURZEL $(uname -r)"; wd
+pmem fill 0x78012000 4096 1    # Uebergabe des Startskripts wird hier nicht gebraucht
+[ "$(cat /sys/module/mxc_nand/parameters/readonly)" = Y ] || zurueck "keine Schreibsperre"
+mkdir -p /r /s /t /n
+i=0; while [ ! -b /dev/ubiblock0_4 ] && [ $i -lt 20 ]; do sleep 1; i=$((i+1)); done
+mount -t cramfs -o ro /dev/ubiblock0_4 /r || zurueck cramfs
+mount -t ubifs -o ro ubi0:ubifs /s || zurueck ubifs
+mount -t tmpfs -o size=24m tmpfs /t && mkdir /t/o /t/w || zurueck tmpfs
+mount -t overlay -o lowerdir=/s:/r,upperdir=/t/o,workdir=/t/w overlay /n || zurueck overlay
+cp -a /neu/. /n/ 2>&1 | k
+mkdir -p /n/lib/firmware; cp -a /lib/firmware/. /n/lib/firmware/; cp /bin/pmem /n/usr/bin/pmem; chmod 755 /n/usr/bin/pmem
+echo 2.6-neu > /n/etc/kernel-test
+wd; echo "TEST: eingebunden, $(free | sed -n 2p)"
+mount -o move /dev /n/dev; mount -o move /proc /n/proc; mount -o move /sys /n/sys
+chroot /n /bin/sh -c "n=0; while [ \$n -lt $((MINUTEN*4)) ]; do /usr/bin/pmem w16 0x53fdc002 0x5555; /usr/bin/pmem w16 0x53fdc002 0xaaaa; sleep 15; n=\$((n+1)); done" </n/dev/null &
+echo "TEST: wechsle in das System vom Flash"
+exec switch_root /n /sbin/init
