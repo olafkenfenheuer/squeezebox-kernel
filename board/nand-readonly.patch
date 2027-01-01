@@ -1,0 +1,48 @@
+--- orig/nand/mxc_nand.c
++++ linux-6.18.71/drivers/mtd/nand/raw/mxc_nand.c
+@@ -24,6 +24,10 @@
+ 
+ #define DRIVER_NAME "mxc_nand"
+ 
++static bool readonly;
++module_param(readonly, bool, 0444);
++MODULE_PARM_DESC(readonly, "Reject all program and erase commands");
++
+ /* Addresses for NFC registers */
+ #define NFC_V1_V2_BUF_SIZE		(host->regs + 0x00)
+ #define NFC_V1_V2_BUF_ADDR		(host->regs + 0x04)
+@@ -1142,8 +1146,8 @@
+ 	writew(0xffff, NFC_V21_UNLOCKEND_BLKADDR2);
+ 	writew(0xffff, NFC_V21_UNLOCKEND_BLKADDR3);
+ 
+-	/* Unlock Block Command for given address range */
+-	writew(0x4, NFC_V1_V2_WRPROT);
++	/* Unlock Block Command for given address range, or lock all blocks */
++	writew(readonly ? 0x2 : 0x4, NFC_V1_V2_WRPROT);
+ }
+ 
+ static void preset_v3(struct mtd_info *mtd)
+@@ -1566,6 +1570,23 @@
+ 	bool readid = false;
+ 	bool statusreq = false;
+ 
++	for (i = 0; readonly && i < op->ninstrs; i++) {
++		instr = &op->instrs[i];
++		if (instr->type == NAND_OP_DATA_OUT_INSTR)
++			return -EROFS;
++		if (instr->type != NAND_OP_CMD_INSTR)
++			continue;
++		switch (instr->ctx.cmd.opcode) {
++		case NAND_CMD_ERASE1:
++		case NAND_CMD_ERASE2:
++		case NAND_CMD_SEQIN:
++		case NAND_CMD_RNDIN:
++		case NAND_CMD_PAGEPROG:
++		case NAND_CMD_CACHEDPROG:
++			return -EROFS;
++		}
++	}
++
+ 	for (i = 0; i < op->ninstrs; i++) {
+ 		instr = &op->instrs[i];
+ 

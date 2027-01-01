@@ -38,6 +38,22 @@
 		regulator-always-on;
 	};
 
+	/* Endstufe: erst einschalten (GPIO1_28), 2 ms spaeter Stummschaltung (GPIO1_29) loesen, wie Logitech */
+	reg_amp: regulator-amp {
+		compatible = "regulator-fixed";
+		regulator-name = "speaker-amp";
+		gpio = <&gpio1 28 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		startup-delay-us = <2000>;
+	};
+
+	amp: audio-amplifier {
+		compatible = "simple-audio-amplifier";
+		enable-gpios = <&gpio1 29 GPIO_ACTIVE_LOW>;
+		VCC-supply = <&reg_amp>;
+		sound-name-prefix = "Amp";
+	};
+
 	wlan_pwrseq: pwrseq {
 		compatible = "mmc-pwrseq-simple";
 		pinctrl-names = "default";
@@ -74,6 +90,13 @@
 		simple-audio-card,format = "i2s";
 		simple-audio-card,bitclock-master = <&codec_dai>;
 		simple-audio-card,frame-master = <&codec_dai>;
+		simple-audio-card,widgets = "Speaker", "Speaker", "Headphone", "Headphone Jack";
+		simple-audio-card,routing =
+			"Amp INL", "LLOUT", "Amp INR", "RLOUT",
+			"Speaker", "Amp OUTL", "Speaker", "Amp OUTR",
+			"Headphone Jack", "HPLOUT", "Headphone Jack", "HPROUT";
+		/* der Codec erkennt die Kopfhoererbuchse und schaltet den Lautsprecher ab */
+		simple-audio-card,aux-devs = <&amp>, <&codec>;
 		simple-audio-card,cpu { sound-dai = <&ssi1>; };
 		codec_dai: simple-audio-card,codec {
 			sound-dai = <&codec>;
@@ -173,9 +196,6 @@
 	rcm1-hog { gpio-hog; gpios = <15 GPIO_ACTIVE_HIGH>; output-high; line-name = "lcd-rcm1"; };
 	im1-hog { gpio-hog; gpios = <14 GPIO_ACTIVE_HIGH>; output-low; line-name = "lcd-im1"; };
 	slcdc-cs-hog { gpio-hog; gpios = <16 GPIO_ACTIVE_HIGH>; output-low; line-name = "slcdc-cs"; };
-	/* Endstufe bleibt aus, bis der Ton geprüft ist */
-	pa-shutdown-hog { gpio-hog; gpios = <28 GPIO_ACTIVE_HIGH>; output-low; line-name = "pa-enable"; };
-	pa-mute-hog { gpio-hog; gpios = <29 GPIO_ACTIVE_HIGH>; output-high; line-name = "pa-mute"; };
 };
 
 &gpio4 {
@@ -202,6 +222,7 @@
 		IOVDD-supply = <&reg_3v3>;
 		DRVDD-supply = <&reg_3v3>;
 		DVDD-supply = <&reg_1v8>;
+		ai3x-micbias-vg = <2>;	/* 2,5 V, speist die Kopfhoerererkennung */
 	};
 };
 

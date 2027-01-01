@@ -4,9 +4,9 @@
 
 Ein Experiment: ein aktueller Linux-Kernel (6.18.71) auf dem **Logitech Squeezebox Radio / UE Smart
 Radio** (i.MX25, ARM926, 64 MB RAM), das ab Werk mit Linux 2.6.26.8-rt16 läuft. Der Testkernel startet
-**aus dem Arbeitsspeicher**, hat keinen Flash-Treiber, und das Radio kehrt danach ins Originalsystem zurück.
+**aus dem Arbeitsspeicher**, liest den Flash höchstens, und das Radio kehrt danach ins Originalsystem zurück.
 
-> **Nicht für den Alltag gedacht.** Es gibt keinen Installer, und nichts hier schreibt in den Flash. Nötig
+> **Nicht für den Alltag gedacht.** Es gibt keinen Installer, und die Tests schreiben nie in den Flash. Nötig
 > sind SSH-Zugang zum Radio und die Möglichkeit, den Strom zu trennen. Benutzung auf eigene Gefahr.
 
 ## Stand
@@ -16,15 +16,17 @@ Getestet auf einem Radio, zusammen mit dem Player aus
 
 | Teil | Stand |
 |---|---|
-| WLAN (AR6002) | läuft mit WPA2: `ath6kl` um diesen Chip erweitert; knapp 16 Stunden ohne Trennung, etwa halbes Originaltempo (ohne DMA). 60 von 60 Neustarts des Chips hintereinander kamen hoch und verbanden sich |
+| WLAN (AR6002) | läuft mit WPA2: `ath6kl` um diesen Chip erweitert; 18 Stunden ohne Trennung, etwa halbes Originaltempo (ohne DMA). 60 von 60 Neustarts des Chips hintereinander kamen hoch und verbanden sich |
 | LAN (RTL8201E) | läuft, 100 Mbit/s; der Wechsel zwischen Kabel und WLAN bei laufender Musik klappt |
-| Ton (TLV320AIC3104) | spielt; im Mikrofonvergleich mit dem Originalsystem im Mittel höchstens 0,5 dB Unterschied in fünf Tonbereichen. Die Frequenzweiche für die Lautsprecher steckt im Player (ab v0.6.10). Den Verstärker schalten noch die Testskripte |
+| Ton (TLV320AIC3104) | spielt; im Mikrofonvergleich mit dem Originalsystem im Mittel höchstens 0,5 dB Unterschied in fünf Tonbereichen. Die Frequenzweiche für die Lautsprecher steckt im Player (ab v0.6.10). Den Verstärker schaltet der Kernel nur bei laufendem Ton ein |
+| Kopfhörerbuchse | Erkennung durch Abfrage des Tonchips wie im Original; mit echtem Kopfhörer noch nicht getestet |
+| Flash (NAND, UBI) | Lesen läuft: Bootloader, Kernel und System haben dieselben Prüfsummen wie im Originalsystem, cramfs und UBIFS lassen sich nur lesend einbinden. Getestet nur mit Schreibsperre (`FLASH=1`, `mxc_nand.readonly=1`), Schreiben ist ungetestet |
 | Display | läuft, auch die Helligkeit |
 | Tasten und beide Drehknöpfe | laufen |
 | Lichtsensor, Uhr (MSP430) | laufen |
 | Akku | Register lesbar; ungetestet, das Testradio hat keinen |
 | Ausschalten, Infrarot, Line-in | fehlen oder sind ungetestet |
-| Langzeitstabilität | ein Nachtlauf über 15 h 50 min im WLAN: 1249 von 1249 Übertragungen zu je 2 MB richtig, kein Hänger, kein Neustart des Players; ohne Musik. Längere Läufe stehen noch aus |
+| Langzeitstabilität | 18 Stunden im WLAN mit Musik: 1177 von 1177 Übertragungen zu je 2 MB richtig, kein Hänger, kein Neustart des Players, keine Lücke am Tonanschluss in 1172 Stichproben; der Player selbst meldete 26 Aussetzer, Ursache noch offen. Davor 15 h 50 min ohne Musik, ebenfalls fehlerfrei. Längere Läufe stehen noch aus |
 
 Aufbau, Bauanleitung, Hinweise und Stolperfallen stehen in der [englischen Fassung](README.md).
 

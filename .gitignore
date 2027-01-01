@@ -10,6 +10,7 @@
 /dauer/*
 !/dauer/*.sh
 !/dauer/server.py
+!/dauer/mikrofon.py
 !/dauer/*.c
 !/dauer/dauer.conf.example
 /dauer/cmd.sh

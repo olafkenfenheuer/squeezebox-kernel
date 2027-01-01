@@ -4,9 +4,9 @@
 
 An experiment: a current mainline kernel (6.18.71) on the **Logitech Squeezebox Radio / UE Smart
 Radio** (i.MX25, ARM926, 64 MB RAM), which ships with Linux 2.6.26.8-rt16. The test kernel is started
-**from RAM**; it has no flash driver, and the radio returns to its original system afterwards.
+**from RAM**; it reads the flash at most, and the radio returns to its original system afterwards.
 
-> **Not ready for daily use.** There is no installer and nothing here writes to flash. You need SSH
+> **Not ready for daily use.** There is no installer and the tests never write to flash. You need SSH
 > access to the radio and should be able to pull its power. Use at your own risk.
 
 ## Status
@@ -16,15 +16,17 @@ Tested on one radio, together with the player from
 
 | Part | Status |
 |---|---|
-| Wi-Fi (AR6002) | works with WPA2: `ath6kl` extended for this chip; almost 16 hours without a disconnect, about half the original speed (no DMA). 60 of 60 chip restarts in a row came up and connected |
+| Wi-Fi (AR6002) | works with WPA2: `ath6kl` extended for this chip; 18 hours without a disconnect, about half the original speed (no DMA). 60 of 60 chip restarts in a row came up and connected |
 | Ethernet (RTL8201E) | works, 100 Mbit/s; switching between cable and Wi-Fi while playing works |
-| Sound (TLV320AIC3104) | plays; a microphone comparison with the original system differs by at most 0.5 dB on average in five bands. The speaker crossover is part of the player (v0.6.10 or later). The amplifier is still switched by the test scripts |
+| Sound (TLV320AIC3104) | plays; a microphone comparison with the original system differs by at most 0.5 dB on average in five bands. The speaker crossover is part of the player (v0.6.10 or later). The kernel switches the amplifier on only while sound is playing |
+| Headphone socket | detection by polling the codec, as in the original; not yet tested with real headphones |
+| Flash (NAND, UBI) | reading works: boot loader, kernel and system volumes have the same checksums as on the original system, cramfs and UBIFS mount read-only. Tested only with the write lock (`FLASH=1`, `mxc_nand.readonly=1`); writing is untested |
 | Display | works, including brightness |
 | Keys and both knobs | work |
 | Light sensor, clock (MSP430) | work |
 | Battery | registers readable; not tested, the test radio has none |
 | Power-off, infrared, line-in | missing or untested |
-| Long-term stability | one overnight run of 15 h 50 min on Wi-Fi: 1249 of 1249 transfers of 2 MB correct, no hang, no player restart; no music was playing. Longer runs are still open |
+| Long-term stability | 18 hours on Wi-Fi with music: 1177 of 1177 transfers of 2 MB correct, no hang, no player restart, no gap at the sound interface in 1172 samples; the player itself logged 26 underruns, cause still open. Before that 15 h 50 min without music, also without errors. Longer runs are still open |
 
 ## Layout
 
@@ -33,7 +35,7 @@ Tested on one radio, together with the player from
   - `baby-msp430.c` – knobs, light sensor, battery, clock; deliberately cannot reprogram the controller
   - `baby-panel.c` – power-on sequence of the display panel
 - `ramboot/` – module that starts a kernel from RAM out of 2.6.26.8-rt16 (which has no kexec), plus helpers
-- `dauer/` – test scripts: endurance, music, display, keys, overnight run, cable/Wi-Fi switching, audio FIFO underruns, Wi-Fi chip restarts (`CHIP=60 board/lauf.sh IP`)
+- `dauer/` – test scripts: endurance, music, display, keys, overnight run, cable/Wi-Fi switching, audio FIFO underruns, listening with a microphone (stores levels only, no recordings), Wi-Fi chip restarts (`CHIP=60 board/lauf.sh IP`)
 - `stock/iomux.txt` – pin registers read from a running radio; `board/pins.py` generates `pins.dtsi` from it
 
 Comments and script output are in German.

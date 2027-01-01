@@ -12,7 +12,7 @@ F=$I/lib/firmware/ath6k/AR6002/hw2.0; mkdir -p $F; cp $R/lib/atheros/athwlan.bin
 if [ -n "$DAUER" ]; then cp /w/dauer/dauer.sh /w/dauer/dauer.conf $I/etc/; chmod +x $I/etc/dauer.sh; fi
 if [ -n "$MUSIK" ]; then cp /w/dauer/musik.sh $I/etc/dauer.sh; cp /w/dauer/dauer.conf $I/etc/; chmod +x $I/etc/dauer.sh; ln -sf busybox $I/bin/tar; fi
 if [ -n "$ANZEIGE" ]; then cp /w/dauer/anzeige.sh $I/etc/dauer.sh; cp /w/dauer/dauer.conf $I/etc/; chmod +x $I/etc/dauer.sh; cp /w/dauer/fbtool $I/bin/; for a in tar hexdump tee sort uniq cmp dd find od; do ln -sf busybox $I/bin/$a; done; fi
-if [ -n "$NACHT" ]; then cp /w/dauer/nacht.sh $I/etc/dauer.sh; { cat /w/dauer/dauer.conf; echo "NACHT=$NACHT"; } > $I/etc/dauer.conf; chmod +x $I/etc/dauer.sh; cp /w/dauer/fbtool $I/bin/; for a in tar hexdump tee sort uniq; do ln -sf busybox $I/bin/$a; done; fi
+if [ -n "$NACHT" ]; then cp /w/dauer/nacht.sh $I/etc/dauer.sh; { cat /w/dauer/dauer.conf; echo "NACHT=$NACHT"; echo "LAUT=$LAUT"; } > $I/etc/dauer.conf; chmod +x $I/etc/dauer.sh; cp /w/dauer/fbtool $I/bin/; for a in tar hexdump tee sort uniq; do ln -sf busybox $I/bin/$a; done; fi
 if [ -n "$CHIP" ]; then cp /w/dauer/chip.sh $I/etc/dauer.sh; echo "CHIP=$CHIP" > $I/etc/dauer.conf; chmod +x $I/etc/dauer.sh; for a in tee hexdump; do ln -sf busybox $I/bin/$a; done; fi
 if [ -n "$WECHSEL" ]; then   # Kabel im Betrieb stecken/ziehen, mit dem echten Startskript des Players (Ordner /p)
   cp /w/dauer/wechsel.sh $I/etc/dauer.sh; cp /w/dauer/dauer.conf $I/etc/; cp /p/radio/sendspin-radio.sh $I/etc/; chmod +x $I/etc/*.sh; mkdir -p $I/usr/bin $I/sbin $I/var/log $I/etc/network; cp $R/etc/network/udhcpc_action $I/etc/network/
@@ -76,8 +76,13 @@ cd /w/linux-6.18.71; mkdir -p $KBUILD_OUTPUT; D=arch/arm/boot/dts/nxp/imx
 cp /w/board/*.dts /w/board/pins.dtsi $D/
 [ -n "$MAC" ] && sed -i "s/rdinit=/ath6kl_core.mac=$MAC rdinit=/" $D/imx25-squeezebox-radiotest.dts
 cat /w/board/squeezebox.config /w/board/radiotest.config > /tmp/all.config
+if [ -n "$FLASH" ]; then   # Flash nur lesen: Treiber weist Schreiben und Loeschen ab, Partitionen schreibgeschuetzt, keine Tabelle anlegen
+  sed -i '/^CONFIG_MTD=n/d' /tmp/all.config; T=$D/imx25-squeezebox-radiotest.dts
+  sed -i -e 's/^&nfc { status = "disabled"; };/\&nfc { \/delete-property\/ nand-on-flash-bbt; partitions { partition@80000 { read-only; }; }; };/' -e 's/rdinit=/mxc_nand.readonly=1 ubi.mtd=ubi,512 ubi.block=0,cramfs rdinit=/' $T
+  grep -q 'mxc_nand.readonly=1' $T && grep -q 'delete-property' $T || { echo "Schreibsperre fehlt"; exit 1; }
+fi
 make allnoconfig KCONFIG_ALLCONFIG=/tmp/all.config >/dev/null 2>&1
 grep -E "CONFIG_(MTD|WATCHDOG|ARM_ATAG_DTB_COMPAT|PSTORE_RAM|PSTORE_CONSOLE|DEVMEM|STRICT_DEVMEM|CFG80211|CFG80211_WEXT|ATH6KL|ATH6KL_SDIO|ATH6KL_DEBUG|INITRAMFS_SOURCE)[= ]" $KBUILD_OUTPUT/.config
 make -j7 zImage nxp/imx/imx25-squeezebox-radiotest.dtb 2>&1 | tee /tmp/make.log | grep -E "rror|warning|ready|DTC" || true; ! grep -q "rror:" /tmp/make.log
 cat $KBUILD_OUTPUT/arch/arm/boot/zImage $KBUILD_OUTPUT/arch/arm/boot/dts/nxp/imx/imx25-squeezebox-radiotest.dtb > /w/ramboot/payload.bin
-ls -la /w/ramboot/payload.bin
+ls -la /w/ramboot/payload.bin; [ $(stat -c %s /w/ramboot/payload.bin) -le 4190208 ] || { echo "payload zu gross, rror: 4 MB"; exit 1; }

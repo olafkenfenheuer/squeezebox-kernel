@@ -11,7 +11,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(s):
         if s.client_address[0] not in ERLAUBT: return s.send_error(403)
         if s.path.startswith('/log?'):
-            b=b'ok'; print(time.strftime('%H:%M:%S'),urllib.parse.unquote_plus(s.path[5:])[:300],flush=True)
+            b=b'ok'; print(time.strftime('%H:%M:%S'),urllib.parse.unquote_plus(s.path[5:])[:360],flush=True)
         elif s.path=='/phase': b=open(D+'/phase.txt','rb').read()
         elif s.path=='/cmd': b=open(D+'/cmd.sh','rb').read()
         elif s.path=='/schrift.tar': b=open(D+'/schrift.tar','rb').read()
