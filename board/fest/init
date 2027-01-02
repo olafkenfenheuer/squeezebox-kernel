@@ -1,0 +1,28 @@
+#!/bin/sh
+# Start des neuen Kernels fuer den festen Betrieb. Geht etwas schief, loest der Watchdog den Neustart ins alte
+# System aus, dort entscheidet neu-kernel.sh ueber den naechsten Versuch.
+mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev 2>/dev/null
+exec >/dev/kmsg 2>&1
+. /einstellungen; . /wurzel.sh
+wd() { pmem w16 0x53fdc002 0x5555; pmem w16 0x53fdc002 0xaaaa; }
+zurueck() { echo "FEST: ABBRUCH $*"; sleep 1; pmem w16 0x53fdc000 0x24; sleep 200; }
+echo "FEST: Start $(uname -r), schreiben=$SCHREIBEN"; wd
+[ "$SCHREIBEN" != 0 ] || [ "$(cat /sys/module/mxc_nand/parameters/readonly)" = Y ] || zurueck "keine Schreibsperre"
+mkdir -p /r /s /t
+i=0; while [ ! -b /dev/ubiblock0_4 ] && [ $i -lt 20 ]; do sleep 1; i=$((i+1)); done
+mount -t cramfs -o ro /dev/ubiblock0_4 /r || zurueck cramfs
+if [ "$SCHREIBEN" = 1 ]; then mount -t ubifs -o noatime ubi0:ubifs /s; else mount -t ubifs -o ro ubi0:ubifs /s; fi || zurueck ubifs
+mount -t tmpfs -o size=24m tmpfs /t && mkdir /t/neu && cp -a /neu/. /t/neu/ || zurueck tmpfs
+# WLAN-Firmware aus dem System des Radios (sie gehoert nicht zu diesem Paket), dann den Chip neu erkennen lassen
+F=/lib/firmware/ath6k/AR6002/hw2.0 A=/r/lib/atheros; mkdir -p $F
+cp $A/athwlan.bin $F/athwlan.bin && cp $A/data.patch.hw2_0.bin $F/data.patch.bin && cp $A/calData_ar6102_15dBm.bin $F/bdata.bin || zurueck "WLAN-Firmware"
+D=/sys/bus/platform/drivers/sdhci-esdhc-imx; echo 53fb4000.mmc > $D/unbind; echo 53fb4000.mmc > $D/bind
+mkdir -p /t/neu/lib/firmware /t/neu/usr/bin; cp -a /lib/firmware/. /t/neu/lib/firmware/; cp /bin/pmem /t/neu/usr/bin/pmem
+cp /waechter.sh /t/neu/usr/bin/waechter.sh; chmod 755 /t/neu/usr/bin/*
+wurzel_bauen || zurueck overlay
+[ -f /s/etc/sendspin-start.fb ] && cat /s/etc/sendspin-start.fb > /dev/fb0   # eigenes Startbild, falls vorhanden
+mount -o bind /s /r/mnt/storage; wd
+mount -o move /dev /r/dev; mount -o move /proc /r/proc; mount -o move /sys /r/sys
+chroot /r /usr/bin/waechter.sh </r/dev/null >/dev/null 2>&1 &
+echo "FEST: wechsle in das System vom Flash"
+exec switch_root /r /sbin/init

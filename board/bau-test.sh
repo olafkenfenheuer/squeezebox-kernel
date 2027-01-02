@@ -2,13 +2,15 @@
 set -e
 export ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- KBUILD_BUILD_USER=build KBUILD_BUILD_HOST=squeezebox KBUILD_OUTPUT=/w/out-test
 # initramfs
-R=/r; I=/tmp/i; mkdir -p $I/{bin,lib,proc,sys,dev,tmp}
+R=/r; I=/tmp/i; mkdir -p $I/{bin,lib,proc,sys,dev,tmp,etc} $I/var/run
+if [ -z "$FEST" ]; then   # nur fuer Testkernel: Dateien aus der Community-Firmware
 cp $R/bin/busybox $I/bin/; cp -a $R/lib/ld-* $R/lib/libc.* $R/lib/libc-* $R/lib/libcrypt* $R/lib/libm.* $R/lib/libm-* $I/lib/ 2>/dev/null || true
 cp /w/ramboot/pmem $I/bin/
 cp $R/usr/sbin/wpa_supplicant $R/usr/sbin/wpa_cli $I/bin/; cp -a $R/lib/libgcc_s* $R/lib/librt* $R/lib/libpthread* $I/lib/
-mkdir -p $I/var/run $I/etc
 for a in cut cp mv kill dmesg netstat md5sum wget date tr sh mount ls cat ifconfig uname free sleep grep head echo sed awk ping udhcpc route wc tail rm mkdir chmod ip; do ln -sf busybox $I/bin/$a; done
 F=$I/lib/firmware/ath6k/AR6002/hw2.0; mkdir -p $F; cp $R/lib/atheros/athwlan.bin $F/; cp $R/lib/atheros/data.patch.hw2_0.bin $F/data.patch.bin; cp $R/lib/atheros/calData_ar6102_15dBm.bin $F/bdata.bin
+[ -z "$FW" ] || cp $FW/athwlan.bin $FW/data.patch.bin $F/   # andere WLAN-Firmware zum Testen
+fi
 if [ -n "$DAUER" ]; then cp /w/dauer/dauer.sh /w/dauer/dauer.conf $I/etc/; chmod +x $I/etc/dauer.sh; fi
 if [ -n "$MUSIK" ]; then cp /w/dauer/musik.sh $I/etc/dauer.sh; cp /w/dauer/dauer.conf $I/etc/; chmod +x $I/etc/dauer.sh; ln -sf busybox $I/bin/tar; fi
 if [ -n "$ANZEIGE" ]; then cp /w/dauer/anzeige.sh $I/etc/dauer.sh; cp /w/dauer/dauer.conf $I/etc/; chmod +x $I/etc/dauer.sh; cp /w/dauer/fbtool $I/bin/; for a in tar hexdump tee sort uniq cmp dd find od; do ln -sf busybox $I/bin/$a; done; fi
@@ -77,6 +79,18 @@ if [ -n "$WURZEL" ]; then   # vorhandenes System vom Flash starten; der neue Pla
   cp $R/usr/sbin/wpa_supplicant $I/neu/usr/sbin/   # 2.9: das alte 0.6.9 bringt den WLAN-Chip unter ath6kl zum Absturz
   for a in chroot switch_root; do ln -sf busybox $I/bin/$a; done; touch $I/etc/dhcp.sh
 fi
+if [ -n "$FEST" ]; then   # fester Betrieb: Player und Einstellungen kommen vom Flash; FEST=lesen | probe | schreiben
+  MAC=00:04:20:00:00:00; rm -rf $I/etc/*.sh $I/neu $I/bin/wpa_supplicant $I/bin/wpa_cli $I/lib/libpthread* $I/lib/librt*
+  # Nur eigene und frei weitergebbare Teile: busybox und wpa_supplicant selbst gebaut (board/werkzeuge.sh),
+  # die WLAN-Firmware holt init beim Start aus dem System des Radios
+  W=/w/werkzeuge; [ -x $W/busybox ] && [ -x $W/wpa_supplicant ] || { echo "erst board/werkzeuge.sh, rror:"; exit 1; }
+  rm -rf $I/lib $I/bin; mkdir -p $I/lib $I/bin; cp $W/busybox /w/ramboot/pmem $I/bin/
+  for a in sh mount ls cat sleep mkdir cp chmod chroot switch_root echo uname; do ln -s busybox $I/bin/$a; done
+  cp /w/board/fest/init /w/board/fest/wurzel.sh /w/board/fest/waechter.sh $I/; cp -a /w/board/wurzel/neu $I/neu; rm $I/neu/etc/sendspin-mixer.sh; mkdir -p $I/neu/usr/sbin; cp $W/wpa_supplicant $I/neu/usr/sbin/
+  FLASH=1; echo "SCHREIBEN=0" > $I/einstellungen; [ "$FEST" = schreiben ] && { FLASH=rw; echo "SCHREIBEN=1" > $I/einstellungen; }
+  [ "$FEST" = probe ] && { FLASH=rw; echo "SCHREIBEN=probe" > $I/einstellungen; }   # Treiber darf schreiben, ubifs bleibt nur lesbar
+  touch $I/etc/dhcp.sh
+fi
 chmod +x $I/etc/dhcp.sh $I/init; mkdir -p /w/initrd; (cd $I; find . | cpio -o -H newc --quiet) > /w/initrd/radiotest.cpio
 cd /w/linux-6.18.71; mkdir -p $KBUILD_OUTPUT; D=arch/arm/boot/dts/nxp/imx
 cp /w/board/*.dts /w/board/pins.dtsi $D/
@@ -85,7 +99,9 @@ cat /w/board/squeezebox.config /w/board/radiotest.config > /tmp/all.config
 if [ -n "$FLASH" ]; then   # Flash nur lesen: Treiber weist Schreiben und Loeschen ab, Partitionen schreibgeschuetzt, keine Tabelle anlegen
   sed -i '/^CONFIG_MTD=n/d' /tmp/all.config; T=$D/imx25-squeezebox-radiotest.dts
   sed -i -e 's/^&nfc { status = "disabled"; };/\&nfc { \/delete-property\/ nand-on-flash-bbt; partitions { partition@80000 { read-only; }; }; };/' -e 's/rdinit=/mxc_nand.readonly=1 ubi.mtd=ubi,512 ubi.block=0,cramfs rdinit=/' $T
+  if [ $FLASH = rw ]; then sed -i -e 's/mxc_nand.readonly=1 //' -e 's/ partitions { partition@80000 { read-only; }; };//' $T; grep -q 'delete-property' $T || exit 1; else
   grep -q 'mxc_nand.readonly=1' $T && grep -q 'delete-property' $T || { echo "Schreibsperre fehlt"; exit 1; }
+  fi
 fi
 make allnoconfig KCONFIG_ALLCONFIG=/tmp/all.config >/dev/null 2>&1
 grep -E "CONFIG_(MTD|WATCHDOG|ARM_ATAG_DTB_COMPAT|PSTORE_RAM|PSTORE_CONSOLE|DEVMEM|STRICT_DEVMEM|CFG80211|CFG80211_WEXT|ATH6KL|ATH6KL_SDIO|ATH6KL_DEBUG|INITRAMFS_SOURCE)[= ]" $KBUILD_OUTPUT/.config
