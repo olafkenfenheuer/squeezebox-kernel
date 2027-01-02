@@ -9,6 +9,12 @@ aus dem Originalsystem heraus gestartet. Es bleibt unverändert auf dem Radio un
 > **Frühe Version.** Bisher auf einem Radio fest installiert und auf einem zweiten aus dem Arbeitsspeicher getestet.
 > Benutzung auf eigene Gefahr.
 
+## Die drei Projekte
+
+* [squeezebox-sendspin](https://github.com/olafkenfenheuer/squeezebox-sendspin/blob/main/README.de.md): der Player: Musik, Anzeige, Tasten und Menü
+* [ha-squeezebox-sendspin](https://github.com/olafkenfenheuer/ha-squeezebox-sendspin/blob/master/README.de.md): die Home-Assistant-Integration: installiert Player und Kernel und steuert das Radio
+* **squeezebox-kernel** (dieses Projekt): der neue Linux-Kernel 6.18, optional
+
 ## Installieren
 
 Am einfachsten geht es mit der Home-Assistant-Integration

@@ -3,10 +3,16 @@
 *[Deutsch](README.de.md)*
 
 An experiment: a current mainline kernel (6.18.71) on the **Logitech Squeezebox Radio / UE Smart
-Radio** (i.MX25, ARM926, 64 MB RAM), which ships with Linux 2.6.26.8-rt16. The test kernel is started
+Radio** (i.MX25, ARM926, 64 MB RAM), which ships with Linux 2.6.26.8-rt16. The new kernel is started
 from the original system, which stays on the radio unchanged and takes over if the new kernel fails.
 
 > **Early version.** Installed permanently on one radio so far, and tested on a second one from RAM. Use at your own risk.
+
+## The three projects
+
+* [squeezebox-sendspin](https://github.com/olafkenfenheuer/squeezebox-sendspin): the player: music, display, buttons and menu
+* [ha-squeezebox-sendspin](https://github.com/olafkenfenheuer/ha-squeezebox-sendspin): the Home Assistant integration: installs player and kernel and controls the radio
+* **squeezebox-kernel** (this project): the new Linux kernel 6.18, optional
 
 ## Installing
 
